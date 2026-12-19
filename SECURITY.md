@@ -15,7 +15,7 @@ The launcher selects a different client data directory, not a different OS user.
 - Keep `~/.agys` on a private local filesystem. Exclude it from cloud sync, backups and source control. Do not mount or link external data inside a profile.
 - `agys` checks directory ownership, tightens profile directories to `0700` on launch and checks existing credential files for links, ownership and `0600` permissions. `agy` writes new credentials. Treat them as secrets even if an access token has expired.
 - `agys` does not copy tokens from the system keyring or manage refresh itself. The client storage switches are internal. A successful `doctor` checks the read path, not the full OAuth lifecycle.
-- The current beta is the review target. If you see a problem on another version, include that version rather than reproducing on a valuable account.
+- The latest release is the review target. If you see a problem on another version, include that version rather than reproducing on a valuable account.
 
 ## Distribution
 

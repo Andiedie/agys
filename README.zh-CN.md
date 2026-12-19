@@ -1,10 +1,10 @@
 ![agys · Antigravity CLI 账号选择器。图中为两个示例 Profile，当前选中 work。](docs/assets/agys.png)
 
 [![Test](https://github.com/Andiedie/agys/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Andiedie/agys/actions/workflows/test.yml)
-[![Release](https://img.shields.io/github/v/release/Andiedie/agys?include_prereleases&label=release&color=5e6ab4)](https://github.com/Andiedie/agys/releases)
+[![Release](https://img.shields.io/github/v/release/Andiedie/agys?label=release&color=5e6ab4)](https://github.com/Andiedie/agys/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-167969)](LICENSE)
 
-[English](README.md) · **简体中文** &nbsp; | &nbsp; [下载](https://github.com/Andiedie/agys/releases/tag/v0.1.0-beta.1) · [更新记录](CHANGELOG.md) · [反馈](https://github.com/Andiedie/agys/issues/new/choose)
+[English](README.md) · **简体中文** &nbsp; | &nbsp; [最新版本](https://github.com/Andiedie/agys/releases/latest) · [更新记录](CHANGELOG.md) · [反馈](https://github.com/Andiedie/agys/issues/new/choose)
 
 # agys
 
@@ -13,55 +13,11 @@
 每个 Profile 有自己的数据目录。`agys` 不改 `HOME`，Git 配置和 SSH Agent 沿用当前环境。选好账号后进程直接交给原生 `agy`，无需后台服务。平时在普通终端输入 `agy`，仍按原来的方式启动。
 
 > [!IMPORTANT]
-> **测试版：** Profile 将登录凭据保存为本地文件，不受系统钥匙串保护。已离线验证目录选择和并发启动。真实账号登录、后台刷新及退出隔离仍[待验收](TESTING.md)，建议先用测试账号。
+> Profile 的登录凭据保存在本地文件中，不受系统钥匙串保护。已离线验证目录选择和并发启动。真实账号登录、后台刷新及退出隔离仍[待验收](TESTING.md)，建议先用测试账号。
 
 ## 安装
 
-先单独安装[官方 `agy`](https://antigravity.google/docs/getting-started)。由于隔离依赖内部参数，本版只接受 `agy` **1.5.32** 和 **1.6.0**。选择对应的压缩包，再把 [SHA256SUMS](https://github.com/Andiedie/agys/releases/download/v0.1.0-beta.1/SHA256SUMS) 下载到同一个空文件夹。
-
-| 平台 | 下载 · v0.1.0-beta.1 | 已做原生离线验证 |
-| --- | --- | --- |
-| macOS · Apple 芯片 | [darwin-arm64](https://github.com/Andiedie/agys/releases/download/v0.1.0-beta.1/agys_0.1.0-beta.1_darwin_arm64.tar.gz) | `agy 1.6.0` |
-| Linux · x86-64 | [linux-amd64](https://github.com/Andiedie/agys/releases/download/v0.1.0-beta.1/agys_0.1.0-beta.1_linux_amd64.tar.gz) | `agy 1.5.32` |
-
-<details>
-<summary><strong>校验并安装下载的文件</strong></summary>
-
-在下载目录运行以下命令。它只安装或替换 `~/.local/bin/agys`，需要 `shasum`、`tar` 和 `install`。macOS 版本只有本地临时签名，未经 Apple 公证。如果系统拦截，请从源码编译。
-
-```sh
-(
-  set -eu
-  case "$(uname -sm)" in
-    'Darwin arm64') file='agys_0.1.0-beta.1_darwin_arm64.tar.gz' ;;
-    'Linux x86_64') file='agys_0.1.0-beta.1_linux_amd64.tar.gz' ;;
-    *) echo 'Unsupported platform' >&2; exit 1 ;;
-  esac
-  grep -F "  $file" SHA256SUMS | shasum -a 256 -c -
-  tar -xzf "$file" agys
-  mkdir -p "$HOME/.local/bin"
-  install -m 755 agys "$HOME/.local/bin/agys"
-  "$HOME/.local/bin/agys" doctor
-)
-```
-
-如果 `~/.local/bin` 不在 `PATH`，请把示例里的 `agys` 换成 `~/.local/bin/agys`。
-
-</details>
-
-<details>
-<summary>从源码编译（Go 1.25 及以上）</summary>
-
-```sh
-git clone --branch v0.1.0-beta.1 --depth 1 https://github.com/Andiedie/agys.git
-cd agys
-go build -trimpath -o agys .
-./agys doctor
-```
-
-可以在当前目录运行 `./agys`，也可以把可执行文件放到 `PATH` 中。运行时不需要 Go。
-
-</details>
+前往[最新版本发布页](https://github.com/Andiedie/agys/releases/latest)查看 macOS（Apple 芯片）和 Linux（x86-64）的安装包、校验值和安装步骤。请确保终端能找到 `agy` 1.5.32 或 1.6.0。
 
 ## 第一次使用
 

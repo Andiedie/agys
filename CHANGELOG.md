@@ -2,6 +2,12 @@
 
 [All releases](https://github.com/Andiedie/agys/releases) · [Compatibility checks](TESTING.md)
 
+## [v0.1.0](https://github.com/Andiedie/agys/releases/tag/v0.1.0) · 2026-12-19
+
+First standard release for Apple silicon and Linux x86-64. Setup instructions and checksums now live on the release page. Both READMEs point to the latest release.
+
+Profile storage and launch behavior are unchanged from the first beta. `agy` 1.5.32 and 1.6.0 are supported. [Verification notes](TESTING.md) distinguish offline tests from the outstanding live OAuth checks.
+
 ## [v0.1.0-beta.1](https://github.com/Andiedie/agys/releases/tag/v0.1.0-beta.1) · 2026-12-19
 
 First public beta. Download the standalone launcher for Apple silicon or Linux x86-64. The official `agy` binary is not included.

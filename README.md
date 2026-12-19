@@ -1,10 +1,10 @@
 ![agys · Antigravity CLI profiles. The picker shows two example profiles, with work selected.](docs/assets/agys.png)
 
 [![Test](https://github.com/Andiedie/agys/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Andiedie/agys/actions/workflows/test.yml)
-[![Release](https://img.shields.io/github/v/release/Andiedie/agys?include_prereleases&label=release&color=5e6ab4)](https://github.com/Andiedie/agys/releases)
+[![Release](https://img.shields.io/github/v/release/Andiedie/agys?label=release&color=5e6ab4)](https://github.com/Andiedie/agys/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-167969)](LICENSE)
 
-**English** · [简体中文](README.zh-CN.md) &nbsp; | &nbsp; [Downloads](https://github.com/Andiedie/agys/releases/tag/v0.1.0-beta.1) · [Changes](CHANGELOG.md) · [Report a bug](https://github.com/Andiedie/agys/issues/new/choose)
+**English** · [简体中文](README.zh-CN.md) &nbsp; | &nbsp; [Latest release](https://github.com/Andiedie/agys/releases/latest) · [Changes](CHANGELOG.md) · [Report a bug](https://github.com/Andiedie/agys/issues/new/choose)
 
 # agys
 
@@ -13,55 +13,11 @@ Open `agys work` in one terminal and `agys personal` in another. Both use your i
 `agys` gives each profile its own data directory without changing `HOME`. Your Git config and SSH agent stay available. The launcher replaces itself with `agy`, so there is no background service to manage. You can still run plain `agy` from your usual shell.
 
 > [!IMPORTANT]
-> **Beta:** profiles store OAuth credentials in files, outside the system keyring. Offline tests checked directory routing and concurrent startup. Real sign-in, background refresh and sign-out with valid accounts still need [verification](TESTING.md). Start with test accounts.
+> Profiles store OAuth credentials in local files, outside the system keyring. Offline checks covered directory routing and concurrent startup. Real sign-in, background refresh and sign-out isolation still need [verification](TESTING.md). Start with test accounts.
 
 ## Install
 
-Install [the official `agy` client](https://antigravity.google/docs/getting-started) separately. `agys` accepts only `agy` **1.5.32** and **1.6.0** because the storage options are internal. Choose your build and download [SHA256SUMS](https://github.com/Andiedie/agys/releases/download/v0.1.0-beta.1/SHA256SUMS) into the same empty folder.
-
-| Platform | Download · v0.1.0-beta.1 | Native offline check |
-| --- | --- | --- |
-| macOS · Apple silicon | [darwin-arm64](https://github.com/Andiedie/agys/releases/download/v0.1.0-beta.1/agys_0.1.0-beta.1_darwin_arm64.tar.gz) | `agy 1.6.0` |
-| Linux · x86-64 | [linux-amd64](https://github.com/Andiedie/agys/releases/download/v0.1.0-beta.1/agys_0.1.0-beta.1_linux_amd64.tar.gz) | `agy 1.5.32` |
-
-<details>
-<summary><strong>Verify and install the downloaded file</strong></summary>
-
-Run this from the download folder. It installs or replaces only `~/.local/bin/agys`. You need `shasum`, `tar` and `install`. The macOS binary is ad hoc signed, not notarized. If macOS blocks it, build from source instead.
-
-```sh
-(
-  set -eu
-  case "$(uname -sm)" in
-    'Darwin arm64') file='agys_0.1.0-beta.1_darwin_arm64.tar.gz' ;;
-    'Linux x86_64') file='agys_0.1.0-beta.1_linux_amd64.tar.gz' ;;
-    *) echo 'Unsupported platform' >&2; exit 1 ;;
-  esac
-  grep -F "  $file" SHA256SUMS | shasum -a 256 -c -
-  tar -xzf "$file" agys
-  mkdir -p "$HOME/.local/bin"
-  install -m 755 agys "$HOME/.local/bin/agys"
-  "$HOME/.local/bin/agys" doctor
-)
-```
-
-If `~/.local/bin` is not on `PATH`, use `~/.local/bin/agys` in the examples.
-
-</details>
-
-<details>
-<summary>Build from source (Go 1.25+)</summary>
-
-```sh
-git clone --branch v0.1.0-beta.1 --depth 1 https://github.com/Andiedie/agys.git
-cd agys
-go build -trimpath -o agys .
-./agys doctor
-```
-
-Run `./agys` from this directory or put the executable on `PATH`. The binary does not need Go at runtime.
-
-</details>
+[Open the latest release](https://github.com/Andiedie/agys/releases/latest) for macOS (Apple silicon) and Linux (x86-64) packages, checksums and installation instructions. The launcher requires `agy` 1.5.32 or 1.6.0 on your `PATH`.
 
 ## Open two profiles
 
