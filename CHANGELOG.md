@@ -1,0 +1,13 @@
+# Changelog
+
+[All releases](https://github.com/Andiedie/agys/releases) · [Compatibility checks](TESTING.md)
+
+## [v0.1.0-beta.1](https://github.com/Andiedie/agys/releases/tag/v0.1.0-beta.1) · 2026-12-19
+
+First public beta. Download the standalone launcher for Apple silicon or Linux x86-64. The official `agy` binary is not included.
+
+- Pick a profile interactively or use `agys NAME` in a project. Open multiple sessions on the same profile or different profiles at the same time.
+- Create a profile with `add`, inspect local credential metadata with `ls`, and confirm removal by typing the name. A shared directory lock prevents removal while a session holds it.
+- Keep `HOME`, working directory, terminal, input, output and the native exit status. Run `doctor` to check how the installed client reads a disposable credential marker.
+
+**Compatibility:** `agy` 1.5.32 and 1.6.0 only. Unknown versions stop before profile launch. Native offline checks covered macOS arm64 with 1.6.0 and Linux amd64 with 1.5.32. Live OAuth and refresh isolation are not verified.
