@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -107,10 +108,25 @@ func profiles(root string) ([]entry, error) {
 	return rows, nil
 }
 
-func list(root string) error {
+type profileInfo struct {
+	Name            string `json:"name"`
+	CredentialState string `json:"credentialState"`
+}
+
+func list(root string, asJSON bool) error {
 	rows, err := profiles(root)
 	if err != nil {
 		return err
+	}
+	if asJSON {
+		result := struct {
+			SchemaVersion int           `json:"schemaVersion"`
+			Profiles      []profileInfo `json:"profiles"`
+		}{1, make([]profileInfo, len(rows))}
+		for i, row := range rows {
+			result.Profiles[i] = profileInfo{row.name, row.state}
+		}
+		return json.NewEncoder(os.Stdout).Encode(result)
 	}
 	if len(rows) == 0 {
 		fmt.Println("No profiles. Run agys add NAME to create one.")

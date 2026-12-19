@@ -45,10 +45,19 @@ In the picker, use **↑/↓** or **j/k**, **Enter** to open and **Esc** to canc
 | Run one prompt | `agys work -- -p 'Review this project'` |
 | Resume an interrupted login | `agys work login` |
 | Check local files without network access | `agys ls` or `agys list` |
+| Discover profiles for scripts | `agys ls --json` or `agys list --json` |
 | Sign out of a profile | `agys work logout` |
 | Remove a profile **and its conversations** | `agys rm work` · type `work` to confirm |
 
 Names use 1–64 lowercase ASCII letters, digits, `_` or `-`, starting with a letter or digit. A typo never creates a profile. Use `--profile` for names that match commands, such as `ls`.
+
+### Profile discovery
+
+`agys ls --json` inspects local metadata without starting `agy` or opening credentials. It returns a sorted list (`[]` if empty). `saved` is not proof of sign-in. Other states: `missing`, `empty`, `unsafe`. No tokens, paths or email addresses are included. Treat profile names as private.
+
+```json
+{"schemaVersion":1,"profiles":[{"name":"work","credentialState":"saved"}]}
+```
 
 ## What stays separate?
 

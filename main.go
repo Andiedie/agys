@@ -9,14 +9,14 @@ import (
 	"strings"
 )
 
-const version = "0.1.0"
+const version = "0.2.0"
 const usage = `agys — run Antigravity CLI profiles side by side
 
   agys                              choose a profile in a terminal
   agys NAME [--] [AGY_ARGS...]       run an existing profile
   agys --profile NAME [AGY_ARGS...] select explicitly, even for a reserved name
   agys add NAME [--no-browser]      create a profile and start agy login
-  agys ls | agys list               list local credential files (offline)
+  agys ls [--json] | agys list      list local credential files (offline)
   agys rm NAME                      confirm removal of all local profile data
   agys doctor                       check the client and profile storage
   agys --help | --version
@@ -64,10 +64,11 @@ func run(args []string) error {
 		}
 		return doctor(root)
 	case "ls", "list":
-		if len(args) != 1 {
-			return errors.New("usage: agys ls")
+		asJSON := len(args) == 2 && args[1] == "--json"
+		if len(args) != 1 && !asJSON {
+			return errors.New("usage: agys ls [--json]")
 		}
-		return list(root)
+		return list(root, asJSON)
 	case "add":
 		if len(args) < 2 || len(args) > 3 || len(args) == 3 && args[2] != "--no-browser" {
 			return errors.New("usage: agys add NAME [--no-browser]")

@@ -2,6 +2,10 @@
 
 [All releases](https://github.com/Andiedie/agys/releases) · [Compatibility checks](TESTING.md)
 
+## [v0.2.0](https://github.com/Andiedie/agys/releases/tag/v0.2.0) · 2026-12-19
+
+`agys ls --json` and `agys list --json` let tools such as [QuotaPace](https://github.com/Andiedie/QuotaPace) discover profiles offline. Schema 1 exposes names and credential file states only. Text output, launch behavior and existing profiles are unchanged.
+
 ## [v0.1.0](https://github.com/Andiedie/agys/releases/tag/v0.1.0) · 2026-12-19
 
 First standard release for Apple silicon and Linux x86-64. Setup instructions and checksums now live on the release page. Both READMEs point to the latest release.

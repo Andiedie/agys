@@ -45,10 +45,19 @@ agys
 | 执行一条提示词 | `agys work -- -p '检查当前项目'` |
 | 继续中断的登录 | `agys work login` |
 | 离线查看凭据文件状态 | `agys ls` 或 `agys list` |
+| 脚本发现账号 | `agys ls --json` 或 `agys list --json` |
 | 退出某个账号 | `agys work logout` |
 | 删除本地 Profile **及其历史会话** | `agys rm work`，再次输入 `work` 确认 |
 
 名称由 1–64 个小写英文字母、数字、下划线或连字符组成，首位须为字母或数字。拼错不会自动新建。遇到 `ls` 这样的同名命令，用 `agys --profile ls` 指定账号。
+
+### 发现 Profile
+
+`agys ls --json` 只检查本地文件状态，不启动 `agy`，也不打开凭据文件。列表按名称排序，无 Profile 时返回空数组 `[]`。`saved` 不代表登录有效，其他状态为 `missing`、`empty`、`unsafe`。输出不包含凭据、路径和邮箱。请注意保护自己命名的 Profile。
+
+```json
+{"schemaVersion":1,"profiles":[{"name":"work","credentialState":"saved"}]}
+```
 
 ## 哪些数据会共享？
 

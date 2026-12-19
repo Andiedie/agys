@@ -423,3 +423,45 @@ echo 'failed to unmarshal token: unexpected end of JSON input' >&2; exit 1`)
 		t.Fatalf("doctor: %s %v", out, err)
 	}
 }
+func TestListJSON(t *testing.T) {
+	f := setup(t)
+	if err := os.Remove(filepath.Join(f.bin, "agy")); err != nil {
+		t.Fatal(err)
+	}
+	out, diag := f.call(0, "", "ls", "--json")
+	if out != "{\"schemaVersion\":1,\"profiles\":[]}\n" || diag != "" {
+		t.Fatalf("empty: %q %q", out, diag)
+	}
+	for _, name := range []string{"work", "blank", "empty", "danger"} {
+		d := filepath.Join(f.dir(name), dataDir)
+		if err := os.MkdirAll(d, 0700); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(d, tokenName)
+		switch name {
+		case "work":
+			if err := os.WriteFile(path+"-unified", []byte("not-for-output"), 0600); err != nil {
+				t.Fatal(err)
+			}
+		case "empty":
+			if err := os.WriteFile(path, nil, 0600); err != nil {
+				t.Fatal(err)
+			}
+		case "danger":
+			if err := os.Symlink("not-here", path); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, alias := range []string{"ls", "list"} {
+		out, diag = f.call(0, "", alias, "--json")
+		want := `{"schemaVersion":1,"profiles":[{"name":"blank","credentialState":"missing"},{"name":"danger","credentialState":"unsafe"},{"name":"empty","credentialState":"empty"},{"name":"work","credentialState":"saved"}]}`
+		if strings.TrimSpace(out) != want || diag != "" {
+			t.Fatalf("got %q stderr=%q", out, diag)
+		}
+		bad, _ := f.call(2, "", alias, "--json", "unexpected")
+		if bad != "" {
+			t.Fatal(bad)
+		}
+	}
+}
