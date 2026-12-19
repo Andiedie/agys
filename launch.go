@@ -45,17 +45,18 @@ func client() (string, string, error) {
 		return "", "", fmt.Errorf("agy --version: %w", err)
 	}
 	v := strings.TrimSpace(string(raw))
-	// These internal switches are not a public API. Never try an unknown build
-	// against real profile data simply because it accepts the same flags.
-	if v != "1.5.32" && v != "1.6.0" {
-		return "", "", fmt.Errorf("unsupported agy version %q; check agys compatibility before signing in", v)
-	}
 	return bin, v, nil
 }
 
+// --no-server was introduced in 1.6.0. Keep older clients working when
+// selecting flags, without blocking newer or unrecognised versions.
 func flags(version, dir string) []string {
 	a := []string{"--gemini_dir=" + dir}
-	if version == "1.6.0" {
+	var major, minor int
+	n, err := fmt.Sscanf(strings.TrimPrefix(version, "v"), "%d.%d", &major, &minor)
+	// An unfamiliar version string may be a newer client: prefer the embedded
+	// server instead of silently attaching to a shared one.
+	if err != nil || n != 2 || major > 1 || major == 1 && minor >= 6 {
 		a = append(a, "--no-server")
 	}
 	return a

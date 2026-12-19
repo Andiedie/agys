@@ -17,7 +17,7 @@
 
 ## 安装
 
-前往[最新版本发布页](https://github.com/Andiedie/agys/releases/latest)查看 macOS（Apple 芯片）和 Linux（x86-64）的安装包、校验值和安装步骤。请确保终端能找到 `agy` 1.5.32 或 1.6.0。
+前往[最新版本发布页](https://github.com/Andiedie/agys/releases/latest)查看 macOS（Apple 芯片）和 Linux（x86-64）的安装包、校验值和安装步骤。请在 `PATH` 中安装官方 `agy`。`agys` 不再按版本号拒绝启动；离线检查覆盖 `agy` 1.5.32、1.6.0 和 1.6.1。
 
 ## 第一次使用
 
@@ -87,11 +87,11 @@ agys work -r a456c8d9-67a9-4af8-ad29-9f9c2009d0f6
 <summary><strong>常见问题与兼容性</strong></summary>
 
 - **显示 `saved` 却不能用？** `ls` 只检查文件状态。请运行 `agys work login --status`。`missing` 表示未发现凭据，`empty` 表示文件为空，`unsafe` 表示归属、权限或链接异常。不要在反馈中粘贴凭据。
-- **版本不支持？** 先别登录。查看[更新记录](CHANGELOG.md)或[提交兼容性反馈](https://github.com/Andiedie/agys/issues/new/choose)。升级后运行 `agys doctor`。它仅验证临时目录的读取路径，不能证明所有钥匙串操作都已隔离。
+- **遇到较新的 `agy`？** `agys` 不会因为 `agy --version` 报告的版本号而拒绝启动，1.6.0 及更新版本会加上 `--no-server`。查看[更新记录](CHANGELOG.md)了解已测试的客户端；试用未验证版本时建议使用临时 Profile。升级后运行 `agys doctor`。它仅验证临时目录的读取路径，不能证明所有钥匙串操作都已隔离。
 - **在会话里再次启动客户端？** 请用 `agys NAME`。直接运行 `agy` 可能继承文件存储开关，却没继承指定目录的参数。
 - **关闭终端后仍提示占用？** 子进程可能还持有共享锁，请等它退出后重试。删除时不会跟随目录内的软链接。
 - **登录方式：** 仅面向 Google OAuth，需取消 `AGY_ADC_AUTH`，不要启用 API Key 模式。子进程不继承 `GEMINI_HOME`。
-- **原生参数：** `agys` 只为自己启动的进程设置 `--gemini_dir`、`AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true` 和 `AGY_CLI_DISABLE_AUTO_UPDATE=true`，1.6.0 还会加 `--no-server`。确认新版本兼容后，再单独执行原生 `agy update`。
+- **原生参数：** `agys` 只为自己启动的进程设置 `--gemini_dir`、`AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true` 和 `AGY_CLI_DISABLE_AUTO_UPDATE=true`，1.6.0 及更新版本还会加上 `--no-server`；无法识别的版本字符串也按此处理。确认新版本兼容后，再单独执行原生 `agy update`。
 - **参数透传：** 不支持共享服务、ACP、Hub、远程控制、安装更新或覆盖数据目录。`--` 不绕过隔离检查。如果提示词本身就是受限选项，请用 `--prompt=--server`。包装器报错返回 2，启动后由原生程序决定退出码。
 
 </details>

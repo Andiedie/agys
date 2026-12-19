@@ -14,7 +14,9 @@ Development checks used the installed `agy` on macOS arm64 (1.6.0) and Linux x86
 
 `go test -count=1 ./...` exercises the command with disposable profiles. The checks cover round trips with the same file identity, different IDs running concurrently, both native lock types, unresolved duplicates, interrupted transfers, late SQLite writes and rollback on a final rename collision. Use `go test -run '^$' -bench '^BenchmarkMove$' -benchtime=100x` to measure lookup, locks, validation and same-filesystem moves of sparse 1 MiB and 128 MiB fixtures with 18 attachments each. This excludes `agy` startup and model latency.
 
-Native offline checks covered macOS arm64 with `agy` 1.6.0 and Linux x86-64 in a container with `agy` 1.5.32 and 1.6.0. Each run used a temporary HOME, a clean environment, blocked external network access, a dummy Gemini API key and two disposable profiles. A short print timeout let the client save each test input before exiting with code 3 without a model reply.
+Native offline conversation checks covered macOS arm64 with `agy` 1.6.0 and Linux x86-64 in a container with `agy` 1.5.32 and 1.6.0. Each run used a temporary HOME, a clean environment, blocked external network access, a dummy Gemini API key and two disposable profiles. A short print timeout let the client save each test input before exiting with code 3 without a model reply.
+
+Linux x86-64 compatibility probes with `agy` 1.6.1 covered version reporting, the `--no-server` flag, directory routing and the temporary credential-read check used by `agys doctor`. A full 1.6.1 offline conversation round-trip was not run.
 
 After A → B → A → B, all four input markers and the preceding steps were present under a single ID. The database kept the same file identity and only the current profile held the database and attachment directory. A native process holding its presence lock blocked a forced move until it exited. The Linux checks also ran SQLite `quick_check` on each closed database. On macOS the old profile no longer listed the conversation, though a separate check found a cached summary at the source after reopening. The launcher leaves native indexes alone.
 

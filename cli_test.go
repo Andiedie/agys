@@ -291,21 +291,30 @@ func TestIsolationGuards(t *testing.T) {
 
 func TestClientVersions(t *testing.T) {
 	f := setup(t)
-	c := f.command("add", "unknown")
-	c.Env = append(c.Env, "TEST_VERSION=2.0.0")
-	if out, err := c.CombinedOutput(); err == nil || !bytes.Contains(out, []byte("unsupported")) {
-		t.Fatalf("%s: %v", out, err)
+	f.call(37, "", "add", "work")
+	for _, tc := range []struct {
+		version  string
+		noServer bool
+	}{
+		{"1.5.32", false},
+		{"1.6.0", true},
+		{"1.6.1", true},
+		{"2.0.0", true},
+	} {
+		c := f.command("work")
+		c.Env = append(c.Env, "TEST_VERSION="+tc.version)
+		out, err := c.CombinedOutput()
+		if err == nil || c.ProcessState.ExitCode() != 37 {
+			t.Fatalf("version %q rejected: %v: %q", tc.version, err, out)
+		}
+		if !bytes.Contains(out, []byte("--gemini_dir="+f.dir("work")+"\n")) {
+			t.Fatalf("version %q did not get its profile directory: %q", tc.version, out)
+		}
+		if got := bytes.Contains(out, []byte("--no-server")); got != tc.noServer {
+			t.Fatalf("version %q: --no-server = %v, want %v: %q", tc.version, got, tc.noServer, out)
+		}
 	}
-	if _, err := os.Stat(f.dir("unknown")); !os.IsNotExist(err) {
-		t.Fatal("profile created")
-	}
-	c = f.command("add", "old")
-	c.Env = append(c.Env, "TEST_VERSION=1.5.32")
-	out, err := c.CombinedOutput()
-	if err == nil || c.ProcessState.ExitCode() != 37 || bytes.Contains(out, []byte("--no-server")) {
-		t.Fatal(string(out))
-	}
-	c = f.command("old")
+	c := f.command("work")
 	c.Env = append(c.Env, "AGY_ADC_AUTH=true")
 	if out, err := c.CombinedOutput(); err == nil || !bytes.Contains(out, []byte("AGY_ADC_AUTH")) {
 		t.Fatal(string(out))

@@ -2,6 +2,10 @@
 
 [All releases](https://github.com/Andiedie/agys/releases) · [Compatibility checks](TESTING.md)
 
+## [v0.3.1](https://github.com/Andiedie/agys/releases/tag/v0.3.1) · 2026-12-20
+
+Remove the hard-coded `agy` version allowlist. `agys` now launches whatever version the installed client reports and adds `--no-server` for 1.6.0 and later; `1.5.32` still works without that flag. Unrecognised version strings are not blocked either. Native compatibility probes cover `agy` 1.6.1 on Linux. Existing profiles and storage are unchanged.
+
 ## [v0.3.0](https://github.com/Andiedie/agys/releases/tag/v0.3.0) · 2026-12-19
 
 Resume a conversation by its full ID in another local profile. `agys` moves the selected conversation and its files on the same filesystem, leaving a single resumable copy. Active sessions and ambiguous sources block the move. `--force` can discard a duplicate at the destination when the source is unique. See [conversation moves](README.md#move-a-conversation-between-profiles) before deleting a profile.

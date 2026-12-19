@@ -17,7 +17,7 @@ Open `agys work` in one terminal and `agys personal` in another. Both use your i
 
 ## Install
 
-[Open the latest release](https://github.com/Andiedie/agys/releases/latest) for macOS (Apple silicon) and Linux (x86-64) packages, checksums and installation instructions. The launcher requires `agy` 1.5.32 or 1.6.0 on your `PATH`.
+[Open the latest release](https://github.com/Andiedie/agys/releases/latest) for macOS (Apple silicon) and Linux (x86-64) packages, checksums and installation instructions. Install the official `agy` CLI on your `PATH`; `agys` does not reject a client by version. Offline checks cover `agy` 1.5.32, 1.6.0 and 1.6.1.
 
 ## Open two profiles
 
@@ -87,11 +87,11 @@ agys work -r a456c8d9-67a9-4af8-ad29-9f9c2009d0f6
 <summary><strong>Troubleshooting and compatibility</strong></summary>
 
 - **`saved` but signed out?** `ls` checks file metadata only. Use `agys work login --status`. `missing` means no file, `empty` means zero bytes and `unsafe` flags ownership, permissions or links. Never paste credentials into an issue.
-- **Unsupported `agy` version?** Stop before signing in. Check [the changelog](CHANGELOG.md) or [request support](https://github.com/Andiedie/agys/issues/new/choose). Run `agys doctor` after upgrades. It checks a temporary read path, not every keyring operation.
+- **Newer `agy` version?** `agys` does not reject a version reported by `agy --version`. It adds `--no-server` for 1.6.0 and later. Check [the changelog](CHANGELOG.md) for tested clients; try an untested version with a disposable profile. Run `agys doctor` after upgrades. It checks a temporary read path, not every keyring operation.
 - **Nested terminal?** Use `agys NAME` inside a profile. A bare `agy` launched by that session can inherit the file-storage environment without the directory argument.
 - **Profile still in use?** A child process may hold a shared lock after the terminal closes. Close that process before retrying. Removing a profile does not follow symlinks inside it.
 - **Login method:** use Google OAuth, unset `AGY_ADC_AUTH` and avoid API-key provider settings. The child runs without `GEMINI_HOME`.
-- **Native options:** `agys` passes `--gemini_dir`, `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true` and `AGY_CLI_DISABLE_AUTO_UPDATE=true` only to its own processes. Version 1.6.0 also gets `--no-server`. Run updates separately with `agy update` only after checking compatibility.
+- **Native options:** `agys` passes `--gemini_dir`, `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true` and `AGY_CLI_DISABLE_AUTO_UPDATE=true` only to its own processes. Versions 1.6.0 and later also get `--no-server`; unfamiliar version strings get it too. Run updates separately with `agy update` only after checking compatibility.
 - **Argument handling:** shared servers, ACP, hub, remote control, installation, updates and directory overrides are excluded. `--` does not bypass checks. To send a restricted flag as prompt text use `--prompt=--server`. Wrapper errors exit with 2; after launch the client controls the exit code.
 
 </details>

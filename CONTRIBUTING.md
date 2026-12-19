@@ -21,7 +21,7 @@ The Go tests call the CLI in a separate process. The terminal test uses a pseudo
 
 - Give a small failing example or a regression test. Keep the existing `agy` executable, host keyring, shell startup files and real account data out of tests.
 - Preserve the difference between a nonempty credential file and a valid session. Name the OS, architecture and client version for any native checks. Include the checks you could not run.
-- If adding an `agy` version, follow [the native test plan](TESTING.md). Flag parsing alone is not evidence that the client uses the right store. Do not bypass the version guard in a release.
+- When adding or claiming support for an `agy` version, follow [the native test plan](TESTING.md). Flag parsing alone is not evidence that the client uses the right store. `agys` does not block versions by number; keep version-based launch flags conservative and record tested platforms and versions.
 - Keep English and Chinese usage examples in sync. Describe changes to storage, permissions or accepted clients in the [changelog](CHANGELOG.md).
 
 See [community guidelines](CODE_OF_CONDUCT.md) for discussions and reviews.
