@@ -9,12 +9,15 @@ import (
 	"strings"
 )
 
-const version = "0.2.0"
+const version = "0.3.0"
 const usage = `agys — run Antigravity CLI profiles side by side
 
   agys                              choose a profile in a terminal
   agys NAME [--] [AGY_ARGS...]       run an existing profile
   agys --profile NAME [AGY_ARGS...] select explicitly, even for a reserved name
+  agys NAME -r UUID [--force]       resume here or move one local conversation
+       --resume UUID and --conversation=UUID also work
+       --force discards a duplicate in NAME when one other profile has the ID
   agys add NAME [--no-browser]      create a profile and start agy login
   agys ls [--json] | agys list      list local credential files (offline)
   agys rm NAME                      confirm removal of all local profile data

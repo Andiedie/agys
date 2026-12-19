@@ -65,7 +65,8 @@ func launch(root, name string, args []string, create bool) error {
 	if !validName(name) {
 		return fmt.Errorf("invalid profile name: use 1–64 lowercase letters, digits, _ or -, starting with a letter or digit")
 	}
-	if err := guard(args); err != nil {
+	resume, args, err := parseLaunch(args)
+	if err != nil {
 		return err
 	}
 	bin, v, err := client()
@@ -96,47 +97,111 @@ func launch(root, name string, args []string, create bool) error {
 	if err := secureCredentials(data.Name()); err != nil {
 		return err
 	}
-	// Inherit just the shared lock across exec, without a supervisor process.
+	// The profile and optional ID lock survive exec without a supervisor.
 	if _, err := unix.FcntlInt(profile.Fd(), unix.F_SETFD, 0); err != nil {
 		return err
+	}
+	if resume.id != "" {
+		session, err := resume.prepare(base, name)
+		if err != nil {
+			return err
+		}
+		defer session.Close()
 	}
 	argv := append([]string{bin}, flags(v, path)...)
 	return syscall.Exec(bin, append(argv, args...), os.Environ())
 }
 
-// Reject alternative data roots and modes whose lifecycle is not tied to
-// this process. A prompt or model name can itself be a command like "update".
-func guard(args []string) error {
-	value, subcommand := false, false
-	for _, arg := range args {
-		if strings.HasPrefix(arg, "-") {
-			flag, _, inline := strings.Cut(strings.TrimLeft(arg, "-"), "=")
-			flag = strings.ReplaceAll(flag, "_", "-")
-			switch flag {
+type resumeRequest struct {
+	id    string
+	force bool
+}
+
+// Parse only top-level options. Values can themselves look like flags or
+// commands. Keep checking isolation flags even inside values and after --.
+func parseLaunch(args []string) (resumeRequest, []string, error) {
+	var req resumeRequest
+	var value, positional, local, latest, end, unknown bool
+	force := -1
+	for i, arg := range args {
+		key, val, inline := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+		key = strings.ReplaceAll(key, "_", "-")
+		option := strings.HasPrefix(arg, "-")
+		if option {
+			switch key {
 			case "gemini-dir", "app-data-dir", "cli-dir-name", "server", "no-server", "hub", "hub-port", "remote-control", "worker", "login":
-				return fmt.Errorf("option %q conflicts with profile isolation", flag)
+				return req, nil, fmt.Errorf("option %q conflicts with profile isolation", key)
 			}
-			if value {
-				value = false
-				continue
-			}
-			switch flag {
-			case "p", "print", "prompt", "i", "prompt-interactive", "model", "agent", "project", "mode", "add-dir", "settings", "effort", "input-format", "json-schema", "output-format", "print-timeout", "log-file", "r", "resume", "conversation":
-				value = !inline
-			}
-			continue
 		}
 		if value {
 			value = false
 			continue
 		}
-		if !subcommand {
-			switch arg {
-			case "server", "remote-control", "acp", "install", "update":
-				return fmt.Errorf("%q is not supported in a profile", arg)
+		if !option {
+			if !positional {
+				switch arg {
+				case "server", "remote-control", "acp", "install", "update":
+					return req, nil, fmt.Errorf("%q is not supported in a profile", arg)
+				}
+				positional = true
 			}
-			subcommand = true
+			continue
+		}
+		switch key {
+		case "p", "print", "prompt", "i", "prompt-interactive", "model", "agent", "project", "mode", "add-dir", "settings", "effort", "input-format", "json-schema", "output-format", "print-timeout", "log-file":
+			value = !inline
+		case "r", "resume", "conversation":
+			value = !inline
+			if local || positional || end {
+				continue
+			}
+			if !inline && i+1 < len(args) {
+				val = args[i+1]
+			}
+			flag, _, _ := strings.Cut(arg, "=")
+			if flag != "-r" && flag != "--resume" && flag != "--conversation" {
+				return req, nil, fmt.Errorf("use -r, --resume or --conversation")
+			}
+			if req.id != "" || !validID(val) {
+				return req, nil, fmt.Errorf("specify one complete conversation UUID")
+			}
+			req.id = val
+		case "force":
+			if arg != "--force" {
+				unknown = true
+			}
+			if arg == "--force" && !positional && !local && !end {
+				if force >= 0 {
+					return req, nil, fmt.Errorf("repeated --force")
+				}
+				force = i
+			}
+		case "c", "continue":
+			latest = true
+		case "h", "help", "version", "remote-agent":
+			local = true
+		case "":
+			end = true
+		case "dangerously-skip-permissions", "disable-slash-commands", "new-project", "sandbox":
+		default:
+			unknown = true
 		}
 	}
-	return nil
+	if local || positional {
+		return resumeRequest{}, args, nil
+	}
+	if req.id != "" && (value || unknown) {
+		return req, nil, fmt.Errorf("unknown or incomplete option with conversation ID")
+	}
+	if latest && req.id != "" {
+		return req, nil, fmt.Errorf("cannot combine --continue and a conversation ID")
+	}
+	if force >= 0 {
+		if req.id == "" {
+			return req, nil, fmt.Errorf("--force requires a conversation ID")
+		}
+		req.force = true
+		args = append(args[:force:force], args[force+1:]...)
+	}
+	return req, args, nil
 }

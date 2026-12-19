@@ -51,6 +51,22 @@ agys
 
 名称由 1–64 个小写英文字母、数字、下划线或连字符组成，首位须为字母或数字。拼错不会自动新建。遇到 `ls` 这样的同名命令，用 `agys --profile ls` 指定账号。
 
+### 跨 Profile 移动会话
+
+先关闭这条会话，留在原项目目录，用 `agy` 退出时给出的完整小写 ID。例如，从 `work` 切换到 `personal` 时执行第一行，退出后再执行第二行切回 `work`。
+
+```sh
+agys personal -r a456c8d9-67a9-4af8-ad29-9f9c2009d0f6
+agys work -r a456c8d9-67a9-4af8-ad29-9f9c2009d0f6
+```
+
+也可以写成 `--conversation=ID`、`--conversation ID` 或 `--resume ID`，账号可以用 `--profile NAME` 指定。普通启动、`-c` 和原生 `/resume` 仍只使用当前 Profile。
+
+- `agys` 只在本机 `~/.agys` 下查找这个 ID。会话在当前账号就直接打开，在其他账号就先移动数据库、注释和 `brain/ID` 目录，再启动 `agy`。原账号不再保留可恢复的副本。**删除当前存放会话的 Profile 会一并删除这条会话。** 如果移动后 `agy` 登录或发消息失败，会话仍在目标账号。
+- 移动前，请确认会话内容和附件可以给目标账号使用。两个账号各自保留登录凭据、设置、工作区信任、其他会话和索引。原账号的搜索或摘要缓存可能仍有相关记录。
+- 遇到重复 ID 会停止。如果目标账号和另外一个账号都有这条会话，`agys personal -r ID --force` 会**丢弃 `personal` 中的版本**，把另一份移进来。不会合并，也不保留备份。来源不唯一、会话占用、文件不安全或 SQLite 写入日志未清理时，加 `--force` 也会停止。
+- 两个 Profile 须在同一文件系统上。切换前先退出这条会话。若移动被中断，请保留提示中的 `pending` 目录和两个 Profile，按[验证与恢复说明](TESTING.md#conversation-moves)核对文件。
+
 ### 发现 Profile
 
 `agys ls --json` 只检查本地文件状态，不启动 `agy`，也不打开凭据文件。列表按名称排序，无 Profile 时返回空数组 `[]`。`saved` 不代表登录有效，其他状态为 `missing`、`empty`、`unsafe`。输出不包含凭据、路径和邮箱。请注意保护自己命名的 Profile。

@@ -51,6 +51,22 @@ In the picker, use **↑/↓** or **j/k**, **Enter** to open and **Esc** to canc
 
 Names use 1–64 lowercase ASCII letters, digits, `_` or `-`, starting with a letter or digit. A typo never creates a profile. Use `--profile` for names that match commands, such as `ls`.
 
+### Move a conversation between profiles
+
+Close the conversation, stay in its original project directory and use the full lowercase ID printed by `agy`. For example, to move a conversation from `work` to `personal` and later back to `work`, run the first command, exit that session, then run the second.
+
+```sh
+agys personal -r a456c8d9-67a9-4af8-ad29-9f9c2009d0f6
+agys work -r a456c8d9-67a9-4af8-ad29-9f9c2009d0f6
+```
+
+`--conversation=ID`, `--conversation ID`, `--resume ID` and `-r ID` select the same conversation. `--profile NAME` works too. A plain launch, `-c` and the native `/resume` picker stay within the selected profile.
+
+- The launcher looks for this ID under `~/.agys` on this machine. It resumes a local match in place or moves the database, annotation and `brain/ID` directory to the selected profile before launching `agy`. The source loses its resumable copy. **Removing the current profile deletes the conversation.** The move remains in effect if `agy` later fails to sign in or start a turn.
+- History and attachments travel with the conversation. Only move material you intend to use with the destination account. Credentials, settings, workspace trust, other conversations and profile-wide indexes stay in place. Native search or summary caches can retain information at the source.
+- A duplicate stops the move. If the destination and exactly one other profile contain the ID, `agys personal -r ID --force` **discards the copy in `personal`** and moves the other one there. There is no merge or backup. Multiple possible sources, busy sessions, unsafe files and outstanding SQLite journals block moves even with `--force`.
+- Moves require the same filesystem. Close the session before switching profiles. If a transfer was interrupted, preserve the indicated `pending` directory and both profiles until you have checked the files. See [verification and recovery](TESTING.md#conversation-moves).
+
 ### Profile discovery
 
 `agys ls --json` inspects local metadata without starting `agy` or opening credentials. It returns a sorted list (`[]` if empty). `saved` is not proof of sign-in. Other states: `missing`, `empty`, `unsafe`. No tokens, paths or email addresses are included. Treat profile names as private.
