@@ -1,0 +1,31 @@
+name: Test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.25.x'
+      - name: Check source and test CLI
+        run: |
+          go version
+          go mod verify
+          unformatted=$(gofmt -l .)
+          test -z "$unformatted"
+          go vet ./...
+          go test -race -count=1 ./...
+      - name: Exercise terminal selection
+        run: |
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/agys" .
+          python3 test/terminal.py "$RUNNER_TEMP/agys"

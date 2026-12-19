@@ -1,0 +1,7 @@
+/agys
+/agys.test
+/dist/
+/.agys/
+/.gemini/
+**/antigravity-oauth-token*
+.DS_Store
