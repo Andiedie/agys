@@ -1,7 +1,7 @@
 ![agys · Antigravity CLI profiles. The picker shows two example profiles, with work selected.](docs/assets/agys.png)
 
 [![Test](https://github.com/Andiedie/agys/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Andiedie/agys/actions/workflows/test.yml)
-[![Pre-release](https://img.shields.io/badge/preview-v0.1.0-beta.1-5e6ab4)](https://github.com/Andiedie/agys/releases/tag/v0.1.0-beta.1)
+[![Release](https://img.shields.io/github/v/release/Andiedie/agys?include_prereleases&label=release&color=5e6ab4)](https://github.com/Andiedie/agys/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-167969)](LICENSE)
 
 **English** · [简体中文](README.zh-CN.md) &nbsp; | &nbsp; [Downloads](https://github.com/Andiedie/agys/releases/tag/v0.1.0-beta.1) · [Changes](CHANGELOG.md) · [Report a bug](https://github.com/Andiedie/agys/issues/new/choose)

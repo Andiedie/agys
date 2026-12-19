@@ -1,10 +1,10 @@
 ![agys · Antigravity CLI 账号选择器。图中为两个示例 Profile，当前选中 work。](docs/assets/agys.png)
 
 [![Test](https://github.com/Andiedie/agys/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Andiedie/agys/actions/workflows/test.yml)
-[![Pre-release](https://img.shields.io/badge/preview-v0.1.0-beta.1-5e6ab4)](https://github.com/Andiedie/agys/releases/tag/v0.1.0-beta.1)
+[![Release](https://img.shields.io/github/v/release/Andiedie/agys?include_prereleases&label=release&color=5e6ab4)](https://github.com/Andiedie/agys/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-167969)](LICENSE)
 
-[English](README.md) · **简体中文** &nbsp; | &nbsp; [下载](https://github.com/Andiedie/agys/releases/tag/v0.1.0-beta.1) · [更新记录](CHANGELOG.md) · [反馈问题](https://github.com/Andiedie/agys/issues/new/choose)
+[English](README.md) · **简体中文** &nbsp; | &nbsp; [下载](https://github.com/Andiedie/agys/releases/tag/v0.1.0-beta.1) · [更新记录](CHANGELOG.md) · [反馈](https://github.com/Andiedie/agys/issues/new/choose)
 
 # agys
 
