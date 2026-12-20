@@ -16,16 +16,32 @@ import (
 
 // Use stderr for the menu. Restore the terminal before replacing the process.
 func choose(root string) (name string, create bool, err error) {
+	return chooseMenu(root, true)
+}
+
+func chooseExisting(root string) (string, error) {
+	name, _, err := chooseMenu(root, false)
+	return name, err
+}
+
+func chooseMenu(root string, includeNew bool) (name string, create bool, err error) {
 	fd := int(os.Stdin.Fd())
 	out := int(os.Stderr.Fd())
 	if !term.IsTerminal(fd) || !term.IsTerminal(out) {
-		return "", false, errors.New("use agys --profile NAME outside a terminal")
+		if includeNew {
+			return "", false, errors.New("use agys --profile NAME outside a terminal")
+		}
+		return "", false, errors.New("no profile selected; pass [agys-profile=NAME] or --profile NAME outside a terminal")
 	}
 	rows, err := profiles(root)
 	if err != nil {
 		return "", false, err
 	}
-	rows = append(rows, entry{"+ New profile", ""})
+	if includeNew {
+		rows = append(rows, entry{"+ New profile", ""})
+	} else if len(rows) == 0 {
+		return "", false, errors.New("no profiles found; create one with agys add NAME")
+	}
 	// Keep catchable termination on the normal cleanup path until the tty is restored.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)
 	defer stop()
@@ -81,15 +97,15 @@ func choose(root string) (name string, create bool, err error) {
 		case 3, 4, 27, 'q':
 			return "", false, nil
 		case '\r', '\n':
-			if pos != len(rows)-1 {
-				if len(rows[pos].name)+5 > width {
-					return "", false, errors.New("name clipped: widen the terminal or use agys --profile NAME")
-				}
-				return rows[pos].name, false, nil
+			if includeNew && pos == len(rows)-1 {
+				fmt.Fprint(os.Stderr, "\r\n\r\n  \x1b[?25hName: ")
+				name, err = readName(ctx, fd)
+				return name, true, err
 			}
-			fmt.Fprint(os.Stderr, "\r\n\r\n  \x1b[?25hName: ")
-			name, err = readName(ctx, fd)
-			return name, true, err
+			if len(rows[pos].name)+5 > width {
+				return "", false, errors.New("name clipped: widen the terminal or use agys --profile NAME")
+			}
+			return rows[pos].name, false, nil
 		}
 	}
 }

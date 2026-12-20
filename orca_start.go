@@ -1,0 +1,231 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"syscall"
+)
+
+const orcaProfilePrefix = "[agys-profile="
+
+type orcaStartOptions struct {
+	profile          string
+	directiveProfile string
+	directiveFound   bool
+	promptProvided   bool
+	args             []string
+}
+
+func splitOrcaProfileDirective(prompt string) (profile, rest string, found bool, err error) {
+	if !strings.HasPrefix(prompt, "[agys-profile") {
+		return "", "", false, nil
+	}
+	if !strings.HasPrefix(prompt, orcaProfilePrefix) {
+		return "", "", false, errors.New("invalid [agys-profile=NAME] directive on the first prompt line")
+	}
+	end := strings.Index(prompt, "]")
+	if end < len(orcaProfilePrefix) {
+		return "", "", false, errors.New("invalid [agys-profile=NAME] directive on the first prompt line")
+	}
+	profile = prompt[len(orcaProfilePrefix):end]
+	if !validName(profile) {
+		return "", "", false, fmt.Errorf("invalid [agys-profile=NAME] directive: invalid profile name %q", profile)
+	}
+	tail := prompt[end+1:]
+	switch {
+	case tail == "":
+		rest = ""
+	case strings.HasPrefix(tail, "\r\n"):
+		rest = tail[2:]
+	case strings.HasPrefix(tail, "\n"):
+		rest = tail[1:]
+	default:
+		return "", "", false, errors.New("invalid [agys-profile=NAME] directive: it must occupy the entire first prompt line")
+	}
+	return profile, rest, true, nil
+}
+
+func isPromptFlag(key string) bool {
+	return key == "prompt-interactive" || key == "i"
+}
+
+func parseOrcaStartArgs(args []string) (orcaStartOptions, error) {
+	var opts orcaStartOptions
+	rest := args
+	if len(rest) > 0 {
+		switch {
+		case rest[0] == "--profile":
+			if len(rest) < 2 || rest[1] == "" {
+				return opts, errors.New("--profile needs a profile name")
+			}
+			opts.profile = rest[1]
+			rest = rest[2:]
+		case strings.HasPrefix(rest[0], "--profile="):
+			opts.profile = strings.TrimPrefix(rest[0], "--profile=")
+			if opts.profile == "" {
+				return opts, errors.New("--profile needs a profile name")
+			}
+			rest = rest[1:]
+		}
+	}
+	if opts.profile != "" && !validName(opts.profile) {
+		return opts, fmt.Errorf("invalid profile name %q", opts.profile)
+	}
+
+	out := make([]string, 0, len(rest))
+	end := false
+	promptSeen := false
+	values := valueFlags()
+	for i := 0; i < len(rest); i++ {
+		arg := rest[i]
+		if end {
+			out = append(out, arg)
+			continue
+		}
+		if arg == "--" {
+			out = append(out, arg)
+			end = true
+			continue
+		}
+		if !strings.HasPrefix(arg, "-") {
+			out = append(out, arg)
+			continue
+		}
+		trimmed := strings.TrimLeft(arg, "-")
+		key, value, inline := strings.Cut(trimmed, "=")
+		key = strings.ReplaceAll(key, "_", "-")
+		if isPromptFlag(key) {
+			if promptSeen {
+				return opts, errors.New("multiple --prompt-interactive options are not supported")
+			}
+			promptSeen = true
+			flag := arg
+			if cut := strings.Index(flag, "="); cut >= 0 {
+				flag = flag[:cut]
+			}
+			if !inline {
+				if i+1 >= len(rest) {
+					return opts, errors.New("--prompt-interactive needs a prompt value")
+				}
+				i++
+				value = rest[i]
+			}
+			if value != "" {
+				opts.promptProvided = true
+			}
+			directive, remaining, found, err := splitOrcaProfileDirective(value)
+			if err != nil {
+				return opts, err
+			}
+			if found {
+				opts.directiveProfile = directive
+				opts.directiveFound = true
+			}
+			if found && remaining == "" {
+				// The directive alone was the prompt; launch agy interactively.
+				continue
+			}
+			if found {
+				out = append(out, flag, remaining)
+			} else if inline {
+				out = append(out, arg)
+			} else {
+				out = append(out, arg, value)
+			}
+			continue
+		}
+		out = append(out, arg)
+		if values[key] && !inline && i+1 < len(rest) {
+			i++
+			out = append(out, rest[i])
+		}
+	}
+	opts.args = out
+	return opts, nil
+}
+
+func resolveOrcaStartProfile(root string, opts orcaStartOptions) (string, bool, error) {
+	selected := ""
+	if opts.directiveFound {
+		selected = opts.directiveProfile
+	} else if opts.profile != "" {
+		selected = opts.profile
+	}
+	if selected != "" {
+		if !validName(selected) {
+			return "", false, fmt.Errorf("invalid profile name %q", selected)
+		}
+		return selected, false, nil
+	}
+	if opts.promptProvided {
+		return "", false, errors.New("Orca passed an initial prompt without a [agys-profile=NAME] first line; put [agys-profile=NAME] on the first line or use agys orca start --profile NAME")
+	}
+	name, err := chooseExisting(root)
+	if err != nil {
+		return "", false, err
+	}
+	if name == "" {
+		return "", true, nil
+	}
+	return name, false, nil
+}
+
+func verifyOrcaProfileReady(root, name string) error {
+	state, err := loadOrcaState(root)
+	if err != nil {
+		return err
+	}
+	if !state.Enabled {
+		return errors.New("Orca integration is not enabled; run agys orca enable")
+	}
+	src, err := loadOrcaHooks(root)
+	if err != nil {
+		return fmt.Errorf("Orca hooks unavailable: %w", err)
+	}
+	settings, hooks, _, _, err := profileHookMaps(root, name)
+	if err != nil {
+		return err
+	}
+	status := profileHooksStatus(settings, hooks, src, nil)
+	if status != "current" {
+		return fmt.Errorf("Orca hooks for profile %q are %s; run agys orca sync", name, status)
+	}
+	return nil
+}
+
+// Orca runs the Antigravity Command for its settings version probe. That one
+// query goes to agy unchanged (same argv and environment) so it does not pick a
+// Profile or force file-token storage over a native Keychain login.
+func isOrcaVersionProbe(args []string) bool {
+	return len(args) == 1 && args[0] == "--version"
+}
+
+func orcaStart(root string, args []string) error {
+	if len(args) > 0 && args[0] == "acp" {
+		return errors.New("ACP is not supported by agys orca start (Orca Chat and Antigravity model discovery are unsupported)")
+	}
+	if isOrcaVersionProbe(args) {
+		bin, err := agyPath()
+		if err != nil {
+			return err
+		}
+		return syscall.Exec(bin, append([]string{bin}, args...), os.Environ())
+	}
+	opts, err := parseOrcaStartArgs(args)
+	if err != nil {
+		return err
+	}
+	name, canceled, err := resolveOrcaStartProfile(root, opts)
+	if err != nil {
+		return err
+	}
+	if canceled {
+		return nil
+	}
+	if err := verifyOrcaProfileReady(root, name); err != nil {
+		return err
+	}
+	return launchProfile(root, name, opts.args, false, true)
+}

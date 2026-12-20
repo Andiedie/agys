@@ -2,6 +2,10 @@
 
 [All releases](https://github.com/Andiedie/agys/releases) · [Compatibility checks](TESTING.md)
 
+## [v0.4.0](https://github.com/Andiedie/agys/releases/tag/v0.4.0) · 2026-12-20
+
+Add optional Orca terminal-Agent integration without changing Orca or supporting Orca Chat. `agys orca enable`, `sync`, `status` and `disable` merge the Orca-managed Antigravity hooks into `agys` profiles, preserving user hooks and refusing active or conflicting profiles. `agys orca start` is the fixed Orca Command entry: prompt launches select a profile from a first-line `[agys-profile=NAME]` directive (or `--profile`), while empty interactive launches show an existing-profile menu. Shared non-secret settings in `~/.agys/_shared/settings.json` are applied per launch through native `--settings` with a merged `trustedWorkspaces` union; Orca launches also include Orca's pre-trusted workspaces. `agys orca start` passes Orca's `--version` query through to `agy` unchanged and rejects all `acp` calls, so Orca's Antigravity model list/model picker is unavailable through this Command; terminal launches are unaffected.
+
 ## [v0.3.1](https://github.com/Andiedie/agys/releases/tag/v0.3.1) · 2026-12-20
 
 Remove the hard-coded `agy` version allowlist. `agys` now launches whatever version the installed client reports and adds `--no-server` for 1.6.0 and later; `1.5.32` still works without that flag. Unrecognised version strings are not blocked either. Native compatibility probes cover `agy` 1.6.1 on Linux. Existing profiles and storage are unchanged.

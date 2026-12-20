@@ -15,12 +15,12 @@ from pathlib import Path
 exe = str(Path(sys.argv[1]).resolve())
 
 
-def check(home, actions, expected, width=80):
+def check(home, actions, expected, width=80, args=()):
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 20, width, 0, 0))
     state = termios.tcgetattr(slave)
     env = {"HOME": str(home), "PATH": f"{home}:/bin:/usr/bin", "TERM": "xterm-256color"}
-    proc = subprocess.Popen([exe], cwd=home, env=env, stdin=slave, stdout=slave, stderr=slave)
+    proc = subprocess.Popen([exe, *args], cwd=home, env=env, stdin=slave, stdout=slave, stderr=slave)
     try:
         pending = b""
         for marker, keys in actions:
@@ -77,4 +77,21 @@ exit 19
     for suffix in ("a", "b"):
         (home / ".agys" / ("a" * 40 + suffix)).mkdir(mode=0o700)
     check(home, [(menu, b"\r"), (b"--profile", None)], 2, width=40)
-    print("ok: create, select, cancel, tty, signals, input integrity, narrow display")
+
+    import json
+    gemini = home / ".gemini"
+    (gemini / "antigravity-cli").mkdir(parents=True, mode=0o700)
+    (gemini / "config").mkdir(parents=True, mode=0o700)
+    (gemini / "antigravity-cli" / "settings.json").write_text(json.dumps({
+        "title": {"type": "command", "command": "/bin/sh -c '/agent-hooks/antigravity-tui-state.sh'"}
+    }))
+    (gemini / "config" / "hooks.json").write_text(json.dumps({
+        "orca-status": {"Stop": [{"type": "command", "command": "/bin/sh /agent-hooks/antigravity-hook.sh"}]}
+    }))
+    env = {"HOME": str(home), "PATH": f"{home}:/bin:/usr/bin", "TERM": "xterm-256color"}
+    subprocess.run([exe, "orca", "enable"], cwd=home, env=env, check=True,
+                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    check(home, [(b"Select profile", b"\x1b[B\x1b[B\r"), (b"native:alpha:", None)], 19, args=("orca", "start"))
+    check(home, [(b"native:alpha:", None)], 19,
+          args=("orca", "start", "--prompt-interactive", "[agys-profile=alpha]\nhello"))
+    print("ok: create, select, cancel, tty, signals, input integrity, narrow display, orca start")

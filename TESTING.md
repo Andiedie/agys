@@ -2,6 +2,12 @@
 
 The Go tests start the real `agys` entry point under a temporary home with a small local `agy` stand-in. They check exit status, literal argument boundaries, process replacement, permissions, lock lifetime, Git configuration, preservation of the SSH socket variable, and safe deletion. The Python PTY test checks the interactive selector against a local stand-in. Neither uses accounts.
 
+## Orca integration and shared settings
+
+`go test -count=1 ./...` uses a temporary HOME and a local `agy` stand-in to exercise Orca hook merging, conflicts, status, selective sync, active-profile lock refusal, symlink rejection and automatic hook installation for `agys add`. It also checks `agys orca start` prompt-directive parsing, profile precedence, non-interactive failure, stale-hook refusal, per-launch `--settings` overlays and trusted-directory unions, that Orca's exact `--version` query reaches `agy` with unchanged arguments and environment, and that `acp` (Chat/model discovery) is rejected without starting `agy` or opening a picker. `test/terminal.py` checks the existing-profile picker and directive launch in a PTY. No test writes to the real `~/.gemini` or `~/.orca`.
+
+These tests use fixture hook JSON. A live check on 2026-12-20 (Orca 1.4.314, agy 1.6.1, a real profile, disposable workspace) confirmed that `orca agent launch` calls the Command with `--dangerously-skip-permissions --prompt-interactive <prompt>`, that the directive is stripped and the profile registers as an Antigravity terminal agent, and that `orca orchestration send --type question` wakes it and its `reply` reaches the sender. A session-only `--settings` overlay of `trustedWorkspaces` suppresses the workspace-trust prompt, for both shared entries and Orca's pre-trusted workspace; entries match exact directories, so a trusted parent does not cover its subdirectories. Orca does not read Antigravity transcripts: `orca agent read` returns `agent_no_transcript`, for plain `agy` as well. That live run predates the final policy that rejects `acp`: Orca's Antigravity model discovery is now excluded by design, so the model picker will not list models under this Command; terminal launches are unaffected. Repeat the live check after an Orca or agy upgrade.
+
 ## Native offline checks
 
 Development checks used the installed `agy` on macOS arm64 (1.6.0) and Linux x86-64 (1.5.32). The tests restricted external network and host credential access and used temporary homes. They are not equivalent to a signed-in session.

@@ -13,24 +13,33 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func client() (string, string, error) {
+// agyPath finds the native agy on PATH without touching the environment.
+func agyPath() (string, error) {
 	bin, err := exec.LookPath("agy")
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	bin, err = filepath.Abs(bin)
+	if err != nil {
+		return "", err
+	}
+	if st, e := os.Stat(bin); e == nil {
+		if self, e := os.Executable(); e == nil {
+			if me, e := os.Stat(self); e == nil && os.SameFile(st, me) {
+				return "", fmt.Errorf("agy resolves to agys itself")
+			}
+		}
+	}
+	return bin, nil
+}
+
+func client() (string, string, error) {
+	bin, err := agyPath()
 	if err != nil {
 		return "", "", err
 	}
 	if val := os.Getenv("AGY_ADC_AUTH"); val != "" && val != "false" && val != "0" {
 		return "", "", fmt.Errorf("unset AGY_ADC_AUTH to use OAuth profiles")
-	}
-	if st, e := os.Stat(bin); e == nil {
-		if self, e := os.Executable(); e == nil {
-			if me, e := os.Stat(self); e == nil && os.SameFile(st, me) {
-				return "", "", fmt.Errorf("agy resolves to agys itself")
-			}
-		}
 	}
 	for _, key := range []string{"AGY_CLI_DISABLE_AUTO_UPDATE", "AGY_CLI_FORCE_FILE_TOKEN_STORAGE"} {
 		if err := os.Setenv(key, "true"); err != nil {
@@ -63,6 +72,10 @@ func flags(version, dir string) []string {
 }
 
 func launch(root, name string, args []string, create bool) error {
+	return launchProfile(root, name, args, create, false)
+}
+
+func launchProfile(root, name string, args []string, create, orcaMode bool) error {
 	if !validName(name) {
 		return fmt.Errorf("invalid profile name: use 1–64 lowercase letters, digits, _ or -, starting with a letter or digit")
 	}
@@ -82,6 +95,9 @@ func launch(root, name string, args []string, create bool) error {
 	path := filepath.Join(root, name)
 	if create {
 		if err := os.Mkdir(path, 0700); err != nil {
+			return err
+		}
+		if err := maybeAutoSyncNewProfile(root, name); err != nil {
 			return err
 		}
 	}
@@ -108,6 +124,12 @@ func launch(root, name string, args []string, create bool) error {
 			return err
 		}
 		defer session.Close()
+	}
+	if !create {
+		args, err = buildLaunchSettings(root, name, args, orcaMode)
+		if err != nil {
+			return err
+		}
 	}
 	argv := append([]string{bin}, flags(v, path)...)
 	return syscall.Exec(bin, append(argv, args...), os.Environ())

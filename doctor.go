@@ -36,6 +36,40 @@ func doctor(root string) error {
 		return errors.New("check profile permissions, links and credential files")
 	}
 	fmt.Printf("Storage: %s (%d profiles)\n", root, len(rows))
+	shared, err := loadSharedSettings(root)
+	if err != nil {
+		return fmt.Errorf("shared settings: %w", err)
+	}
+	if shared != nil {
+		fmt.Println("Shared settings: valid")
+	}
+	state, err := loadOrcaState(root)
+	if err != nil {
+		return err
+	}
+	if state.Enabled {
+		src, err := loadOrcaHooks(root)
+		if err != nil {
+			return fmt.Errorf("Orca integration is enabled but hooks are unavailable: %w", err)
+		}
+		badOrca := false
+		for _, row := range rows {
+			settings, hooks, _, _, err := profileHookMaps(root, row.name)
+			if err != nil {
+				return err
+			}
+			status := profileHooksStatus(settings, hooks, src, nil)
+			fmt.Printf("Orca hooks %s: %s\n", row.name, status)
+			if status != "current" {
+				badOrca = true
+			}
+		}
+		if badOrca {
+			return errors.New("run agys orca sync to refresh Orca hooks")
+		}
+	} else {
+		fmt.Println("Orca integration: disabled")
+	}
 	return nil
 }
 

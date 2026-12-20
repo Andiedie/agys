@@ -67,6 +67,55 @@ agys work -r a456c8d9-67a9-4af8-ad29-9f9c2009d0f6
 - A duplicate stops the move. If the destination and exactly one other profile contain the ID, `agys personal -r ID --force` **discards the copy in `personal`** and moves the other one there. There is no merge or backup. Multiple possible sources, busy sessions, unsafe files and outstanding SQLite journals block moves even with `--force`.
 - Moves require the same filesystem. Close the session before switching profiles. If a transfer was interrupted, preserve the indicated `pending` directory and both profiles until you have checked the files. See [verification and recovery](TESTING.md#conversation-moves).
 
+### Use profiles in Orca
+
+Orca can keep its native Antigravity terminal-agent hooks while `agys` chooses the profile at launch time.
+
+```sh
+agys orca enable        # merge the installed Orca Antigravity hooks into all current profiles
+agys orca status        # inspect hook state for each profile
+agys orca sync          # refresh after an Orca or hook update
+agys orca disable       # remove only Orca-managed hooks, preserving your own
+```
+
+Set **Settings → Agents → Antigravity → Command** in Orca to:
+
+```text
+/Users/andie/.local/bin/agys orca start
+```
+
+`agys` does not modify Orca settings and does not copy hook scripts or tokens. Enable and install the Antigravity CLI hooks in Orca once before running `agys orca enable`. Only the CLI / terminal surface is supported; **Orca Chat is not supported**.
+
+- **Empty Antigravity terminal opened by a person:** `agys orca start` shows the existing profile picker, then launches the chosen profile. The picker does not offer profile creation.
+- **Scripts and the coordinator agent:** Orca CLI has no profile passthrough. Put the directive on the first line of `--prompt`:
+
+```sh
+orca agent launch \
+  --agent antigravity \
+  --surface terminal \
+  --worktree path:/path/to/project \
+  --prompt $'[agys-profile=work]\nCheck the current branch and report'
+```
+
+`agys` strips the first-line `[agys-profile=NAME]` directive and passes the remaining task unchanged to the selected profile's native `agy`. An initial-prompt launch without a directive or `--profile` fails immediately instead of waiting in a menu. Use `agys orca start --profile NAME` for a fixed wrapper; the prompt directive wins. Launch is refused unless that profile's hooks are `current`; run `agys orca sync` first when they are stale.
+
+Orca also calls the Command for its settings version query, `--version`. `agys orca start` passes that exact query to `agy` unchanged, with the same arguments and environment and without choosing a profile. Orca uses `acp` for Antigravity model discovery (and Chat); `agys orca start` rejects all `acp` calls. Orca's Antigravity model list and model picker are therefore unavailable through this Command, while terminal launches still work and use the profile's own model setting. If Orca Chat is routed through this Command, it is rejected as well.
+
+### Share basic settings
+
+An optional file at `~/.agys/_shared/settings.json` shares a small set of non-secret preferences:
+
+```json
+{
+  "model": "Gemini 4 Neon (XHigh)",
+  "showFeedbackSurvey": false,
+  "toolPermission": "always-proceed",
+  "trustedWorkspaces": ["/Users/andie/code/project"]
+}
+```
+
+Values are merged for one session through native `agy --settings` and never written back to a profile. Shared scalar values override the profile; an explicit `--settings` argument has the highest priority. `trustedWorkspaces` is a union, and Orca launches also include the workspaces Orca pre-trusted for plain `agy`. Do not put OAuth data, conversations or hooks in this file. Keep its directory `0700` and the file `0600`.
+
 ### Profile discovery
 
 `agys ls --json` inspects local metadata without starting `agy` or opening credentials. It returns a sorted list (`[]` if empty). `saved` is not proof of sign-in. Other states: `missing`, `empty`, `unsafe`. No tokens, paths or email addresses are included. Treat profile names as private.

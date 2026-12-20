@@ -67,6 +67,55 @@ agys work -r a456c8d9-67a9-4af8-ad29-9f9c2009d0f6
 - 遇到重复 ID 会停止。如果目标账号和另外一个账号都有这条会话，`agys personal -r ID --force` 会**丢弃 `personal` 中的版本**，把另一份移进来。不会合并，也不保留备份。来源不唯一、会话占用、文件不安全或 SQLite 写入日志未清理时，加 `--force` 也会停止。
 - 两个 Profile 须在同一文件系统上。切换前先退出这条会话。若移动被中断，请保留提示中的 `pending` 目录和两个 Profile，按[验证与恢复说明](TESTING.md#conversation-moves)核对文件。
 
+### 在 Orca 中使用多个 Profile
+
+让 Orca 终端 Agent 继续走原生 Antigravity hooks，但不把某个固定 Profile 写死在 Orca 命令里。
+
+```sh
+agys orca enable        # 读取 Orca 已安装的 Antigravity hooks，合并到当前所有 Profile
+agys orca status        # 查看每个 Profile 的 hooks 状态
+agys orca sync          # Orca 升级或 hook 变化后刷新
+agys orca disable       # 只移除 Orca 管理的 hook，保留自己的 hooks
+```
+
+在 Orca 的 **Settings → Agents → Antigravity → Command** 填入：
+
+```text
+/Users/andie/.local/bin/agys orca start
+```
+
+`agys` 不修改 Orca 的设置，也不复制 hook 脚本或令牌；首次启用前先在 Orca 中启用并安装 Antigravity CLI hooks。Antigravity 只走 CLI / terminal，**不支持 Orca Chat**。
+
+- **人在 Orca 中新开空的 Antigravity 终端**：`agys orca start` 显示已有 Profile 的菜单，选中后启动。这里不提供新建 Profile。
+- **脚本或主协调 Agent**：Orca CLI 没有 `--profile` 透传，把 Profile 指令放在 `--prompt` 的首行：
+
+```sh
+orca agent launch \
+  --agent antigravity \
+  --surface terminal \
+  --worktree path:/path/to/project \
+  --prompt $'[agys-profile=work]\n检查当前分支并汇报'
+```
+
+`agys` 会读取并删除首行 `[agys-profile=NAME]`，把其余任务原样交给该 Profile 的原生 `agy`。带初始提示但没有首行指令、也没有 `--profile` 的启动会直接报错，不会停在等待输入的菜单里。也可用 `agys orca start --profile NAME` 固定 Profile；首行指令优先。只有 Profile 的 hooks 处于 `current` 时才会启动，否则提示先运行 `agys orca sync`。
+
+Orca 还会用 Command 查询自己的版本（`--version`）。`agys orca start` 只把这一种调用原样交给 `agy`：参数和环境不变，不选择 Profile。Orca 的 Antigravity 模型发现（以及 Chat）使用 `acp`；`agys orca start` 会拒绝所有 `acp` 调用。因此经这条 Command 时 Orca 的 Antigravity 模型列表和模型选择不可用，但终端启动不受影响，模型按 Profile 自己的设置；若 Orca Chat 经由这个 Command 启动，也会被拒绝。
+
+### 共享基础设置
+
+可选文件 `~/.agys/_shared/settings.json` 可让所有 Profile 共用少量非秘密设置：
+
+```json
+{
+  "model": "Gemini 4 Neon (XHigh)",
+  "showFeedbackSurvey": false,
+  "toolPermission": "always-proceed",
+  "trustedWorkspaces": ["/Users/andie/code/project"]
+}
+```
+
+这些值只在本次启动时通过原生 `agy --settings` 叠加，不会写回 Profile 文件。共享标量值覆盖 Profile 自己的值，命令行显式 `--settings` 优先。`trustedWorkspaces` 取并集；Orca 启动时还会把 Orca 给默认 `agy` 预信任的工作区并入。不要让共享文件存放 OAuth、会话数据或 hooks。文件须保持 `0600`，目录保持 `0700`。
+
 ### 发现 Profile
 
 `agys ls --json` 只检查本地文件状态，不启动 `agy`，也不打开凭据文件。列表按名称排序，无 Profile 时返回空数组 `[]`。`saved` 不代表登录有效，其他状态为 `missing`、`empty`、`unsafe`。输出不包含凭据、路径和邮箱。请注意保护自己命名的 Profile。

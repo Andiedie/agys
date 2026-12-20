@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-const version = "0.3.1"
+const version = "0.4.0"
 const usage = `agys — run Antigravity CLI profiles side by side
 
   agys                              choose a profile in a terminal
@@ -19,6 +19,10 @@ const usage = `agys — run Antigravity CLI profiles side by side
        --resume UUID and --conversation=UUID also work
        --force discards a duplicate in NAME when one other profile has the ID
   agys add NAME [--no-browser]      create a profile and start agy login
+  agys orca enable|sync|status|disable
+                                   manage Orca terminal Agent hooks
+  agys orca start [--profile NAME]  Orca command entry; profile may be in
+       [AGY_ARGS...]                the first prompt line [agys-profile=NAME]
   agys ls [--json] | agys list      list local credential files (offline)
   agys rm NAME                      confirm removal of all local profile data
   agys doctor                       check the client and profile storage
@@ -77,6 +81,8 @@ func run(args []string) error {
 			return errors.New("usage: agys add NAME [--no-browser]")
 		}
 		return launch(root, args[1], append([]string{"login"}, args[2:]...), true)
+	case "orca":
+		return orcaCLI(root, args[1:])
 	case "rm":
 		if len(args) != 2 || !validName(args[1]) {
 			return errors.New("usage: agys rm NAME")
