@@ -99,6 +99,18 @@ orca agent launch \
 
 `agys` 会读取并删除首行 `[agys-profile=NAME]`，把其余任务原样交给该 Profile 的原生 `agy`。带初始提示但没有首行指令、也没有 `--profile` 的启动会直接报错，不会停在等待输入的菜单里。也可用 `agys orca start --profile NAME` 固定 Profile；首行指令优先。只有 Profile 的 hooks 处于 `current` 时才会启动，否则提示先运行 `agys orca sync`。
 
+切换 Profile 时若要在 Orca 中自动接续已有会话，在同一行指令后加 `resume=SOURCE`。`SOURCE` 可以是 Profile 名称或完整的小写会话 UUID；写 Profile 名称时，会从该来源 Profile 中选择当前工作区里最新的一条顶层会话。
+
+```sh
+orca agent launch \
+  --agent antigravity \
+  --surface terminal \
+  --worktree path:/path/to/project \
+  --prompt $'[agys-profile=kivo resume=andie]\n继续刚才中断的任务'
+```
+
+`agys` 只读查看来源 Profile 的会话摘要，忽略子会话和其他工作区的会话，把选中的会话按现有单副本搬移规则移到目标 Profile，再用 `agy --conversation <UUID>` 启动。来源会话必须先关闭；会话仍在使用、最新候选不唯一、摘要过期、文件不安全或目标已有重复副本时都会在启动前拒绝，绝不自动加 `--force`。普通的 `[agys-profile=NAME]` 不会自动接管旧会话。
+
 Orca 还会用 Command 查询自己的版本（`--version`）。`agys orca start` 只把这一种调用原样交给 `agy`：参数和环境不变，不选择 Profile。Orca 的 Antigravity 模型发现（以及 Chat）使用 `acp`；`agys orca start` 会拒绝所有 `acp` 调用。因此经这条 Command 时 Orca 的 Antigravity 模型列表和模型选择不可用，但终端启动不受影响，模型按 Profile 自己的设置；若 Orca Chat 经由这个 Command 启动，也会被拒绝。
 
 ### 共享基础设置

@@ -13,25 +13,44 @@ const orcaProfilePrefix = "[agys-profile="
 type orcaStartOptions struct {
 	profile          string
 	directiveProfile string
+	directiveResume  string
 	directiveFound   bool
 	promptProvided   bool
 	args             []string
 }
 
-func splitOrcaProfileDirective(prompt string) (profile, rest string, found bool, err error) {
+func splitOrcaProfileDirective(prompt string) (profile, resume, rest string, found bool, err error) {
 	if !strings.HasPrefix(prompt, "[agys-profile") {
-		return "", "", false, nil
+		return "", "", "", false, nil
 	}
 	if !strings.HasPrefix(prompt, orcaProfilePrefix) {
-		return "", "", false, errors.New("invalid [agys-profile=NAME] directive on the first prompt line")
+		return "", "", "", false, errors.New("invalid [agys-profile=NAME] directive on the first prompt line")
 	}
 	end := strings.Index(prompt, "]")
 	if end < len(orcaProfilePrefix) {
-		return "", "", false, errors.New("invalid [agys-profile=NAME] directive on the first prompt line")
+		return "", "", "", false, errors.New("invalid [agys-profile=NAME] directive on the first prompt line")
 	}
-	profile = prompt[len(orcaProfilePrefix):end]
+	inner := prompt[len(orcaProfilePrefix):end]
+	if strings.ContainsAny(inner, "\r\n") {
+		return "", "", "", false, errors.New("invalid [agys-profile=NAME] directive: it must occupy the entire first prompt line")
+	}
+	fields := strings.Fields(inner)
+	if len(fields) == 0 || len(fields) > 2 {
+		return "", "", "", false, errors.New("invalid [agys-profile=NAME] directive: expected optional resume=NAME or resume=UUID on the first line")
+	}
+	profile = fields[0]
 	if !validName(profile) {
-		return "", "", false, fmt.Errorf("invalid [agys-profile=NAME] directive: invalid profile name %q", profile)
+		return "", "", "", false, fmt.Errorf("invalid [agys-profile=NAME] directive: invalid profile name %q", profile)
+	}
+	if len(fields) == 2 {
+		token := fields[1]
+		if !strings.HasPrefix(token, "resume=") || token == "resume=" {
+			return "", "", "", false, errors.New("invalid [agys-profile=NAME] directive: expected optional resume=NAME or resume=UUID on the first line")
+		}
+		resume = strings.TrimPrefix(token, "resume=")
+		if !validID(resume) && !validName(resume) {
+			return "", "", "", false, fmt.Errorf("invalid resume target %q: use a profile name or complete lowercase conversation UUID", resume)
+		}
 	}
 	tail := prompt[end+1:]
 	switch {
@@ -42,9 +61,9 @@ func splitOrcaProfileDirective(prompt string) (profile, rest string, found bool,
 	case strings.HasPrefix(tail, "\n"):
 		rest = tail[1:]
 	default:
-		return "", "", false, errors.New("invalid [agys-profile=NAME] directive: it must occupy the entire first prompt line")
+		return "", "", "", false, errors.New("invalid [agys-profile=NAME] directive: it must occupy the entire first prompt line")
 	}
-	return profile, rest, true, nil
+	return profile, resume, rest, true, nil
 }
 
 func isPromptFlag(key string) bool {
@@ -115,12 +134,13 @@ func parseOrcaStartArgs(args []string) (orcaStartOptions, error) {
 			if value != "" {
 				opts.promptProvided = true
 			}
-			directive, remaining, found, err := splitOrcaProfileDirective(value)
+			directive, resume, remaining, found, err := splitOrcaProfileDirective(value)
 			if err != nil {
 				return opts, err
 			}
 			if found {
 				opts.directiveProfile = directive
+				opts.directiveResume = resume
 				opts.directiveFound = true
 			}
 			if found && remaining == "" {
@@ -226,6 +246,17 @@ func orcaStart(root string, args []string) error {
 	}
 	if err := verifyOrcaProfileReady(root, name); err != nil {
 		return err
+	}
+	if opts.directiveResume != "" {
+		workspace, err := os.Getwd()
+		if err != nil {
+			return err
+		}
+		id, err := resolveOrcaResume(root, opts.directiveResume, workspace)
+		if err != nil {
+			return err
+		}
+		opts.args = append([]string{"--conversation=" + id}, opts.args...)
 	}
 	return launchProfile(root, name, opts.args, false, true)
 }

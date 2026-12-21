@@ -2,6 +2,10 @@
 
 [All releases](https://github.com/Andiedie/agys/releases) · [Compatibility checks](TESTING.md)
 
+## [v0.5.0](https://github.com/Andiedie/agys/releases/tag/v0.5.0) · 2026-12-21
+
+Add optional conversation takeover to `agys orca start`: `[agys-profile=kivo resume=andie]` selects the newest top-level conversation in the exact current workspace from the source Profile, moves it to the target Profile using the existing single-copy move, and resumes it with native `agy --conversation <UUID>`. `resume=<UUID>` names an explicit conversation. Plain Profile markers never auto-resume; active, ambiguous, stale, unsafe or duplicate conversations refuse before launch.
+
 ## [v0.4.0](https://github.com/Andiedie/agys/releases/tag/v0.4.0) · 2026-12-20
 
 Add optional Orca terminal-Agent integration without changing Orca or supporting Orca Chat. `agys orca enable`, `sync`, `status` and `disable` merge the Orca-managed Antigravity hooks into `agys` profiles, preserving user hooks and refusing active or conflicting profiles. `agys orca start` is the fixed Orca Command entry: prompt launches select a profile from a first-line `[agys-profile=NAME]` directive (or `--profile`), while empty interactive launches show an existing-profile menu. Shared non-secret settings in `~/.agys/_shared/settings.json` are applied per launch through native `--settings` with a merged `trustedWorkspaces` union; Orca launches also include Orca's pre-trusted workspaces. `agys orca start` passes Orca's `--version` query through to `agy` unchanged and rejects all `acp` calls, so Orca's Antigravity model list/model picker is unavailable through this Command; terminal launches are unaffected.

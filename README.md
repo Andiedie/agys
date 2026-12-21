@@ -99,6 +99,18 @@ orca agent launch \
 
 `agys` strips the first-line `[agys-profile=NAME]` directive and passes the remaining task unchanged to the selected profile's native `agy`. An initial-prompt launch without a directive or `--profile` fails immediately instead of waiting in a menu. Use `agys orca start --profile NAME` for a fixed wrapper; the prompt directive wins. Launch is refused unless that profile's hooks are `current`; run `agys orca sync` first when they are stale.
 
+To take over an existing conversation while switching profiles, add `resume=SOURCE` to the same directive. `SOURCE` is a Profile name or a complete lowercase conversation UUID; a Profile name selects that source Profile's newest top-level conversation in the exact current workspace.
+
+```sh
+orca agent launch \
+  --agent antigravity \
+  --surface terminal \
+  --worktree path:/path/to/project \
+  --prompt $'[agys-profile=kivo resume=andie]\nContinue the interrupted task'
+```
+
+`agys` reads the source conversation summaries, ignores nested or other-workspace conversations, moves the selected conversation to the target Profile using the same single-copy move as `agys kivo -r UUID`, and starts `agy` with `--conversation <UUID>`. A closed source session is required; active, ambiguous, stale or duplicate conversations refuse before launch, and `--force` is never implied. A bare `[agys-profile=NAME]` never takes over a conversation automatically.
+
 Orca also calls the Command for its settings version query, `--version`. `agys orca start` passes that exact query to `agy` unchanged, with the same arguments and environment and without choosing a profile. Orca uses `acp` for Antigravity model discovery (and Chat); `agys orca start` rejects all `acp` calls. Orca's Antigravity model list and model picker are therefore unavailable through this Command, while terminal launches still work and use the profile's own model setting. If Orca Chat is routed through this Command, it is rejected as well.
 
 ### Share basic settings
