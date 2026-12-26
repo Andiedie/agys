@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -42,24 +44,25 @@ func resolveOrcaResume(root, selector, workspace string) (string, error) {
 	return id, nil
 }
 
-func latestOrcaWorkspaceConversation(root, source, workspace string) (string, error) {
-	dataDirPath := filepath.Join(root, source, dataDir)
-	data, err := privateDir(dataDirPath, false)
+// workspaceSummaries returns a profile's top-level conversations recorded for
+// workspace, newest first.
+func workspaceSummaries(root, profile, workspace string) ([]orcaResumeSummary, error) {
+	data, err := privateDir(filepath.Join(root, profile, dataDir), false)
 	if err != nil {
-		return "", fmt.Errorf("read source data: %w", err)
+		return nil, fmt.Errorf("read source data: %w", err)
 	}
 	defer data.Close()
 	summaryPath := filepath.Join(data.Name(), "conversation_summaries.db")
 	info, err := os.Lstat(summaryPath)
 	if err != nil {
-		return "", fmt.Errorf("conversation summaries unavailable: %w", err)
+		return nil, fmt.Errorf("conversation summaries unavailable: %w", err)
 	}
 	if !regularPrivateFile(info) {
-		return "", errors.New("unsafe conversation summaries file")
+		return nil, errors.New("unsafe conversation summaries file")
 	}
 	rows, err := readOrcaResumeSummaries(summaryPath)
 	if err != nil {
-		return "", fmt.Errorf("read conversation summaries: %w", err)
+		return nil, fmt.Errorf("read conversation summaries: %w", err)
 	}
 	var matches []orcaResumeSummary
 	for _, row := range rows {
@@ -70,6 +73,94 @@ func latestOrcaWorkspaceConversation(root, source, workspace string) (string, er
 			continue
 		}
 		matches = append(matches, row)
+	}
+	return matches, nil
+}
+
+// latestWorkspaceConversation returns the newest conversation of workspace that
+// still exists in some profile, or "" when there is none. A profile's index
+// keeps rows for conversations that have since moved away, so the indexes only
+// say which IDs belong here and how recent they are; the database files say
+// whether each one still exists. Moving it is left to the normal resume path.
+func latestWorkspaceConversation(root, workspace string) (string, error) {
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return "", err
+	}
+	var names []string
+	modified := map[string]time.Time{}
+	for _, entry := range entries {
+		if !entry.IsDir() || !validName(entry.Name()) {
+			continue
+		}
+		names = append(names, entry.Name())
+		rows, err := workspaceSummaries(root, entry.Name(), workspace)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return "", fmt.Errorf("resume: profile %q: %w", entry.Name(), err)
+		}
+		for _, row := range rows {
+			at := parseModified(row.modified)
+			if seen, ok := modified[row.id]; !ok || at.After(seen) {
+				modified[row.id] = at
+			}
+		}
+	}
+	var ids []string
+	for id := range modified {
+		for _, name := range names {
+			if _, err := os.Lstat(filepath.Join(root, name, dataDir, "conversations", id+".db")); err == nil {
+				ids = append(ids, id)
+				break
+			} else if !errors.Is(err, os.ErrNotExist) {
+				return "", err
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return "", nil
+	}
+	sort.Slice(ids, func(i, j int) bool { return modified[ids[i]].After(modified[ids[j]]) })
+	if len(ids) > 1 && modified[ids[0]].Equal(modified[ids[1]]) {
+		return "", fmt.Errorf("multiple conversations share the latest time in workspace %q; open one with agys PROFILE --conversation UUID", workspace)
+	}
+	return ids[0], nil
+}
+
+// parseModified reads agy's timestamp; an unreadable one sorts as oldest.
+func parseModified(value string) time.Time {
+	for _, layout := range []string{"2006-01-02 15:04:05.999999999-07:00", time.RFC3339Nano} {
+		if at, err := time.Parse(layout, value); err == nil {
+			return at
+		}
+	}
+	return time.Time{}
+}
+
+// conversationProfile returns the profile holding a conversation, or "".
+func conversationProfile(root, id string) (string, error) {
+	base, err := privateDir(root, false)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	defer base.Close()
+	dir, err := os.OpenRoot(root)
+	if err != nil {
+		return "", err
+	}
+	defer dir.Close()
+	return (resumeRequest{id: id}).findSource(dir, base, "")
+}
+
+func latestOrcaWorkspaceConversation(root, source, workspace string) (string, error) {
+	matches, err := workspaceSummaries(root, source, workspace)
+	if err != nil {
+		return "", err
 	}
 	if len(matches) == 0 {
 		return "", fmt.Errorf("no conversation in workspace %q; use resume=<UUID>", workspace)

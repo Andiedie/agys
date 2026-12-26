@@ -15,8 +15,29 @@ type orcaStartOptions struct {
 	directiveProfile string
 	directiveResume  string
 	directiveFound   bool
-	promptProvided   bool
-	args             []string
+	modelProfile     string
+	modelResume      bool
+	// Set when the arguments already say which conversation to open.
+	namesConversation bool
+	conversationID    string
+	promptProvided    bool
+	args              []string
+}
+
+// splitModelProfile splits MODEL@PROFILE[:resume]. Orca passes a model id
+// through unchanged, also to another computer, and can restart a session with
+// the same arguments, so the suffix states what the session is, not a one-off
+// move: running it twice gives the same result.
+func splitModelProfile(value string) (model, profile string, resume, found bool, err error) {
+	model, spec, found := strings.Cut(value, "@")
+	if !found {
+		return value, "", false, false, nil
+	}
+	profile, action, hasAction := strings.Cut(spec, ":")
+	if model == "" || !validName(profile) || hasAction && action != "resume" {
+		return "", "", false, false, fmt.Errorf("invalid model %q: use MODEL@PROFILE or MODEL@PROFILE:resume", value)
+	}
+	return model, profile, hasAction, true, nil
 }
 
 func splitOrcaProfileDirective(prompt string) (profile, resume, rest string, found bool, err error) {
@@ -156,6 +177,42 @@ func parseOrcaStartArgs(args []string) (orcaStartOptions, error) {
 			}
 			continue
 		}
+		if key == "model" && (inline || i+1 < len(rest)) {
+			if !inline {
+				i++
+				value = rest[i]
+			}
+			model, profile, resume, found, err := splitModelProfile(value)
+			if err != nil {
+				return opts, err
+			}
+			if found {
+				if opts.modelProfile != "" {
+					return opts, errors.New("only one --model may name a profile")
+				}
+				opts.modelProfile, opts.modelResume = profile, resume
+			}
+			if inline {
+				flag, _, _ := strings.Cut(arg, "=")
+				out = append(out, flag+"="+model)
+			} else {
+				out = append(out, arg, model)
+			}
+			continue
+		}
+		switch key {
+		case "c", "continue":
+			opts.namesConversation = true
+		case "r", "resume", "conversation":
+			opts.namesConversation = true
+			id := value
+			if !inline && i+1 < len(rest) {
+				id = rest[i+1]
+			}
+			if validID(id) {
+				opts.conversationID = id
+			}
+		}
 		out = append(out, arg)
 		if values[key] && !inline && i+1 < len(rest) {
 			i++
@@ -167,10 +224,16 @@ func parseOrcaStartArgs(args []string) (orcaStartOptions, error) {
 }
 
 func resolveOrcaStartProfile(root string, opts orcaStartOptions) (string, bool, error) {
+	if opts.directiveFound && opts.modelProfile != "" && opts.directiveProfile != opts.modelProfile {
+		return "", false, fmt.Errorf("the prompt selects profile %q but --model selects %q", opts.directiveProfile, opts.modelProfile)
+	}
 	selected := ""
-	if opts.directiveFound {
+	switch {
+	case opts.directiveFound:
 		selected = opts.directiveProfile
-	} else if opts.profile != "" {
+	case opts.modelProfile != "":
+		selected = opts.modelProfile
+	default:
 		selected = opts.profile
 	}
 	if selected != "" {
@@ -179,8 +242,19 @@ func resolveOrcaStartProfile(root string, opts orcaStartOptions) (string, bool, 
 		}
 		return selected, false, nil
 	}
+	// A restarted session may name only its conversation: open it where it is.
+	if opts.conversationID != "" {
+		name, err := conversationProfile(root, opts.conversationID)
+		if err != nil {
+			return "", false, err
+		}
+		if name == "" {
+			return "", false, fmt.Errorf("conversation %s not found in local profiles", opts.conversationID)
+		}
+		return name, false, nil
+	}
 	if opts.promptProvided {
-		return "", false, errors.New("Orca passed an initial prompt without a [agys-profile=NAME] first line; put [agys-profile=NAME] on the first line or use agys orca start --profile NAME")
+		return "", false, errors.New("Orca passed an initial prompt without a profile; use --model MODEL@NAME, a [agys-profile=NAME] first line, or agys orca start --profile NAME")
 	}
 	name, err := chooseExisting(root)
 	if err != nil {
@@ -257,6 +331,19 @@ func orcaStart(root string, args []string) error {
 			return err
 		}
 		opts.args = append([]string{"--conversation=" + id}, opts.args...)
+	} else if opts.modelResume && !opts.namesConversation {
+		workspace, err := os.Getwd()
+		if err != nil {
+			return err
+		}
+		id, err := latestWorkspaceConversation(root, workspace)
+		if err != nil {
+			return err
+		}
+		// No conversation yet: there is nothing to continue, so start one.
+		if id != "" {
+			opts.args = append([]string{"--conversation=" + id}, opts.args...)
+		}
 	}
 	return launchProfile(root, name, opts.args, false, true)
 }

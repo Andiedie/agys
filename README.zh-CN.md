@@ -87,7 +87,34 @@ agys orca disable       # 只移除 Orca 管理的 hook，保留自己的 hooks
 `agys` 不修改 Orca 的设置，也不复制 hook 脚本或令牌；首次启用前先在 Orca 中启用并安装 Antigravity CLI hooks。Antigravity 只走 CLI / terminal，**不支持 Orca Chat**。
 
 - **人在 Orca 中新开空的 Antigravity 终端**：`agys orca start` 显示已有 Profile 的菜单，选中后启动。这里不提供新建 Profile。
-- **脚本或主协调 Agent**：Orca CLI 没有 `--profile` 透传，把 Profile 指令放在 `--prompt` 的首行：
+- **脚本或主协调 Agent**：把账号写在模型名后面。Orca 会原样传递 `--model`，跨机器时也一样：
+
+```sh
+# 用 work 账号开一个新会话
+orca orchestration worker-start --agent antigravity \
+  --model gemini-4-neon-xhigh@work \
+  --worktree path:/path/to/project --spec '检查当前分支并汇报'
+
+# 用 kivo 账号接着做这个工作区的会话
+orca orchestration worker-start --agent antigravity \
+  --model gemini-4-neon-xhigh@kivo:resume \
+  --worktree path:/path/to/project --spec '继续刚才中断的任务'
+```
+
+| `--model` | 结果 |
+| --- | --- |
+| `模型@账号` | 用这个账号开一个新会话。 |
+| `模型@账号:resume` | 用这个账号接着做当前工作区里最新的会话。 |
+
+传给 `agy` 之前，`agys` 会去掉后缀。后缀描述的是这个会话要什么，而不是一次性的搬移动作，所以 Orca 重启会话时带着同样的参数，结果不变：
+
+- 带 `:resume` 时，`agys` 在所有 Profile 里找当前工作区最新的顶层会话。在别的账号里就先搬过来（和 `agys 账号 -r UUID` 一样，只保留一份）；已经在目标账号里就直接接着；一条都没有就开新会话。
+- 参数里已经指明了会话（`--conversation`、`-r`、`--resume`、`-c`）时，以指明的为准，`:resume` 不起作用。只给了会话、没给账号时，用保存着这条会话的账号打开。
+- 切换前先退出原会话。会话仍在使用、有重复副本、最新候选不唯一或文件不安全时，启动前就拒绝，绝不自动加 `--force`。
+
+没有 `:resume` 时，一次不带会话编号的重启和第一次启动没有区别，会开新会话。一个工作区里有多条会话时，`:resume` 取最新的那条。
+
+**提示词首行指令（旧写法）**：首行 `[agys-profile=NAME]` 同样能选账号，`agys` 读取后删掉这一行，其余任务原样交给 `agy`：
 
 ```sh
 orca agent launch \
@@ -97,19 +124,9 @@ orca agent launch \
   --prompt $'[agys-profile=work]\n检查当前分支并汇报'
 ```
 
-`agys` 会读取并删除首行 `[agys-profile=NAME]`，把其余任务原样交给该 Profile 的原生 `agy`。带初始提示但没有首行指令、也没有 `--profile` 的启动会直接报错，不会停在等待输入的菜单里。也可用 `agys orca start --profile NAME` 固定 Profile；首行指令优先。只有 Profile 的 hooks 处于 `current` 时才会启动，否则提示先运行 `agys orca sync`。
+只有启动时就带着提示词，`agys` 才看得到它，所以一步派单和跨机器的 `worker-start` 用不了。它支持 `resume=账号`（取那个账号在当前工作区的最新会话，搬走以后再执行一次会失败）和 `resume=UUID`；优先用 `:resume`。
 
-切换 Profile 时若要在 Orca 中自动接续已有会话，在同一行指令后加 `resume=SOURCE`。`SOURCE` 可以是 Profile 名称或完整的小写会话 UUID；写 Profile 名称时，会从该来源 Profile 中选择当前工作区里最新的一条顶层会话。
-
-```sh
-orca agent launch \
-  --agent antigravity \
-  --surface terminal \
-  --worktree path:/path/to/project \
-  --prompt $'[agys-profile=kivo resume=andie]\n继续刚才中断的任务'
-```
-
-`agys` 只读查看来源 Profile 的会话摘要，忽略子会话和其他工作区的会话，把选中的会话按现有单副本搬移规则移到目标 Profile，再用 `agy --conversation <UUID>` 启动。来源会话必须先关闭；会话仍在使用、最新候选不唯一、摘要过期、文件不安全或目标已有重复副本时都会在启动前拒绝，绝不自动加 `--force`。普通的 `[agys-profile=NAME]` 不会自动接管旧会话。
+首行指令和模型后缀指向不同账号时报错；两者都优先于 `agys orca start --profile NAME`。带初始提示词、三处都没给账号时直接报错，不会停在菜单里。只有 Profile 的 hooks 处于 `current` 时才会启动，否则先运行 `agys orca sync`。
 
 Orca 还会用 Command 查询自己的版本（`--version`）。`agys orca start` 只把这一种调用原样交给 `agy`：参数和环境不变，不选择 Profile。Orca 的 Antigravity 模型发现（以及 Chat）使用 `acp`；`agys orca start` 会拒绝所有 `acp` 调用。因此经这条 Command 时 Orca 的 Antigravity 模型列表和模型选择不可用，但终端启动不受影响，模型按 Profile 自己的设置；若 Orca Chat 经由这个 Command 启动，也会被拒绝。
 

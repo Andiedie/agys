@@ -2,6 +2,10 @@
 
 [All releases](https://github.com/Andiedie/agys/releases) · [Compatibility checks](TESTING.md)
 
+## [v0.6.0](https://github.com/Andiedie/agys/releases/tag/v0.6.0) · 2026-12-27
+
+`agys orca start` reads the profile from the model id: `--model MODEL@NAME` starts a new conversation with that profile, and `--model MODEL@NAME:resume` continues the newest conversation of the current workspace, moving it from whichever profile holds it. Unlike the first-line prompt directive, this works with one-step and cross-computer `orca orchestration worker-start`, and repeating the same arguments is safe. A conversation named in the arguments without a profile now opens in the profile that holds it. The `[agys-profile=NAME]` directive keeps working.
+
 ## [v0.5.0](https://github.com/Andiedie/agys/releases/tag/v0.5.0) · 2026-12-21
 
 Add optional conversation takeover to `agys orca start`: `[agys-profile=kivo resume=andie]` selects the newest top-level conversation in the exact current workspace from the source Profile, moves it to the target Profile using the existing single-copy move, and resumes it with native `agy --conversation <UUID>`. `resume=<UUID>` names an explicit conversation. Plain Profile markers never auto-resume; active, ambiguous, stale, unsafe or duplicate conversations refuse before launch.
