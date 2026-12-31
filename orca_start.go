@@ -266,7 +266,18 @@ func resolveOrcaStartProfile(root string, opts orcaStartOptions) (string, bool, 
 	return name, false, nil
 }
 
-func verifyOrcaProfileReady(root, name string) error {
+func orcaProfileHookStatus(root, name string, src orcaHookSource) (string, error) {
+	settings, hooks, _, _, err := profileHookMaps(root, name)
+	if err != nil {
+		return "", err
+	}
+	return profileHooksStatus(settings, hooks, src, nil), nil
+}
+
+// Stale means only Orca-managed hooks differ from the current Orca source,
+// which is exactly what sync is allowed to replace. Refresh it before launch;
+// missing and conflicting hooks still need the user to run agys orca sync.
+func ensureOrcaProfileReady(root, name string) error {
 	state, err := loadOrcaState(root)
 	if err != nil {
 		return err
@@ -278,13 +289,29 @@ func verifyOrcaProfileReady(root, name string) error {
 	if err != nil {
 		return fmt.Errorf("Orca hooks unavailable: %w", err)
 	}
-	settings, hooks, _, _, err := profileHookMaps(root, name)
+	status, err := orcaProfileHookStatus(root, name, src)
 	if err != nil {
 		return err
 	}
-	status := profileHooksStatus(settings, hooks, src, nil)
-	if status != "current" {
+	if status == "current" {
+		return nil
+	}
+	if status != "stale" {
 		return fmt.Errorf("Orca hooks for profile %q are %s; run agys orca sync", name, status)
+	}
+	written, err := syncOrcaProfiles(root, []string{name}, src)
+	if err != nil {
+		return fmt.Errorf("refresh stale Orca hooks for profile %q: %w", name, err)
+	}
+	status, err = orcaProfileHookStatus(root, name, src)
+	if err != nil {
+		return err
+	}
+	if status != "current" {
+		return fmt.Errorf("Orca hooks for profile %q are %s after refresh; run agys orca sync", name, status)
+	}
+	if written > 0 {
+		fmt.Fprintf(os.Stderr, "agys: refreshed Orca hooks for profile %q\n", name)
 	}
 	return nil
 }
@@ -318,7 +345,7 @@ func orcaStart(root string, args []string) error {
 	if canceled {
 		return nil
 	}
-	if err := verifyOrcaProfileReady(root, name); err != nil {
+	if err := ensureOrcaProfileReady(root, name); err != nil {
 		return err
 	}
 	if opts.directiveResume != "" {

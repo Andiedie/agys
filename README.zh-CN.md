@@ -74,7 +74,7 @@ agys work -r a456c8d9-67a9-4af8-ad29-9f9c2009d0f6
 ```sh
 agys orca enable        # 读取 Orca 已安装的 Antigravity hooks，合并到当前所有 Profile
 agys orca status        # 查看每个 Profile 的 hooks 状态
-agys orca sync          # Orca 升级或 hook 变化后刷新
+agys orca sync          # 刷新全部 Profile 的过期 hooks
 agys orca disable       # 只移除 Orca 管理的 hook，保留自己的 hooks
 ```
 
@@ -126,7 +126,7 @@ orca agent launch \
 
 只有启动时就带着提示词，`agys` 才看得到它，所以一步派单和跨机器的 `worker-start` 用不了。它支持 `resume=账号`（取那个账号在当前工作区的最新会话，搬走以后再执行一次会失败）和 `resume=UUID`；优先用 `:resume`。
 
-首行指令和模型后缀指向不同账号时报错；两者都优先于 `agys orca start --profile NAME`。带初始提示词、三处都没给账号时直接报错，不会停在菜单里。只有 Profile 的 hooks 处于 `current` 时才会启动，否则先运行 `agys orca sync`。
+首行指令和模型后缀指向不同账号时报错；两者都优先于 `agys orca start --profile NAME`。带初始提示词、三处都没给账号时直接报错，不会停在菜单里。Orca 管理的 hooks 过期（stale）时，启动前会自动刷新所用的这个 Profile（只更新它，保留自己的 hooks 和设置；该 Profile 有会话在用时拒绝修改）。`agys orca sync` 刷新全部 Profile。hooks 缺失或冲突时仍拒绝启动，需要先运行 `agys orca sync` 或解决冲突。
 
 Orca 还会用 Command 查询自己的版本（`--version`）。`agys orca start` 只把这一种调用原样交给 `agy`：参数和环境不变，不选择 Profile。Orca 的 Antigravity 模型发现（以及 Chat）使用 `acp`；`agys orca start` 会拒绝所有 `acp` 调用。因此经这条 Command 时 Orca 的 Antigravity 模型列表和模型选择不可用，但终端启动不受影响，模型按 Profile 自己的设置；若 Orca Chat 经由这个 Command 启动，也会被拒绝。
 

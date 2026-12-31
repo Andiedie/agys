@@ -2,6 +2,10 @@
 
 [All releases](https://github.com/Andiedie/agys/releases) · [Compatibility checks](TESTING.md)
 
+## [v0.7.0](https://github.com/Andiedie/agys/releases/tag/v0.7.0) · 2026-12-31
+
+`agys orca start` refreshes stale Orca-managed hooks automatically for the profile it is launching and prints a one-line notice, instead of refusing until `agys orca sync` is run manually. Only the launched profile is updated, user hooks and settings are preserved, and refresh refuses while that profile has an active session. Missing or conflicting hooks still refuse launch. `agys orca sync` remains available to refresh every profile or repair after reviewing a conflict.
+
 ## [v0.6.0](https://github.com/Andiedie/agys/releases/tag/v0.6.0) · 2026-12-27
 
 `agys orca start` reads the profile from the model id: `--model MODEL@NAME` starts a new conversation with that profile, and `--model MODEL@NAME:resume` continues the newest conversation of the current workspace, moving it from whichever profile holds it. Unlike the first-line prompt directive, this works with one-step and cross-computer `orca orchestration worker-start`, and repeating the same arguments is safe. A conversation named in the arguments without a profile now opens in the profile that holds it. The `[agys-profile=NAME]` directive keeps working.

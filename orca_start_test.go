@@ -143,23 +143,102 @@ func TestOrcaStartExplicitProfileAndPrecedence(t *testing.T) {
 	}
 }
 
-func TestOrcaStartRequiresEnabledAndCurrentHooks(t *testing.T) {
+func TestOrcaStartAutoRefreshesStaleHooks(t *testing.T) {
 	f := setup(t)
 	writeOrcaSource(t, f)
 	makeProfile(t, f, "work")
+	makeProfile(t, f, "other")
+	writePrivateFile(t, profileSettingsPath(f, "work"), `{"model":"mine","extra":"keep"}`)
+	writePrivateFile(t, profileHooksPath(f, "work"), `{"user-hook":{"Stop":[{"type":"command","command":"my-hook"}]}}`)
 	nulArgPrinter(f)
 	if _, diag := f.call(2, "", "orca", "start", "--profile", "work"); !strings.Contains(diag, "not enabled") {
 		t.Fatalf("uninitialized orca start: %q", diag)
 	}
 	doOrca(t, f, 0, "enable")
 	writeOrcaSourceVariant(t, f, "updated")
-	if _, diag := f.call(2, "", "orca", "start", "--profile", "work"); !strings.Contains(diag, "stale") && !strings.Contains(diag, "sync") {
-		t.Fatalf("stale hooks accepted: %q", diag)
+	out, diag := orcaStartCall(t, f, "--profile", "work")
+	if !strings.Contains(diag, "refreshed") || !strings.Contains(diag, "work") {
+		t.Fatalf("auto refresh notice missing: %q", diag)
 	}
-	doOrca(t, f, 0, "sync")
-	out, _ := orcaStartCall(t, f, "--profile", "work")
-	if !strings.Contains(out, "--gemini_dir="+f.dir("work")) {
-		t.Fatalf("current hooks did not launch: %q", out)
+	args, _ := outputSettings(t, out)
+	if !strings.Contains(strings.Join(args, "\x00"), "--gemini_dir="+f.dir("work")) {
+		t.Fatalf("stale hooks did not launch after refresh: %q", args)
+	}
+	work := readJSONTestFile(t, profileSettingsPath(f, "work"))
+	if work["model"] != "mine" || work["extra"] != "keep" {
+		t.Fatalf("auto refresh lost user settings: %v", work)
+	}
+	workHooks := readJSONTestFile(t, profileHooksPath(f, "work"))
+	if _, ok := workHooks["user-hook"]; !ok {
+		t.Fatalf("auto refresh lost user hook: %v", workHooks)
+	}
+	got := statusJSON(t, doOrca(t, f, 0, "status", "--json"))
+	states := map[string]string{}
+	for _, p := range got.Profiles {
+		states[p.Name] = p.Hooks
+	}
+	if states["work"] != "current" || states["other"] != "stale" {
+		t.Fatalf("auto refresh should only update the launched profile: %v", states)
+	}
+}
+
+func TestOrcaStartStillRefusesMissingOrConflictingHooks(t *testing.T) {
+	t.Run("missing", func(t *testing.T) {
+		f := setup(t)
+		writeOrcaSource(t, f)
+		makeProfile(t, f, "work")
+		doOrca(t, f, 0, "enable")
+		settingsOriginal := `{"model":"mine"}`
+		hooksOriginal := `{"user-hook":{"Stop":[{"type":"command","command":"my-hook"}]}}`
+		writePrivateFile(t, profileSettingsPath(f, "work"), settingsOriginal)
+		writePrivateFile(t, profileHooksPath(f, "work"), hooksOriginal)
+		out, diag := f.call(2, "", "orca", "start", "--profile", "work")
+		if out != "" || !strings.Contains(diag, "missing") || !strings.Contains(diag, "sync") {
+			t.Fatalf("missing hooks accepted: %q %q", out, diag)
+		}
+		settingsAfter, _ := os.ReadFile(profileSettingsPath(f, "work"))
+		hooksAfter, _ := os.ReadFile(profileHooksPath(f, "work"))
+		if string(settingsAfter) != settingsOriginal || string(hooksAfter) != hooksOriginal {
+			t.Fatal("missing hooks were modified without an explicit sync")
+		}
+	})
+
+	t.Run("conflict", func(t *testing.T) {
+		f := setup(t)
+		writeOrcaSource(t, f)
+		makeProfile(t, f, "work")
+		doOrca(t, f, 0, "enable")
+		settingsOriginal := `{"title":{"type":"command","command":"my-title"},"statusLine":{"type":"command","command":"my-status"}}`
+		writePrivateFile(t, profileSettingsPath(f, "work"), settingsOriginal)
+		out, diag := f.call(2, "", "orca", "start", "--profile", "work")
+		if out != "" || !strings.Contains(diag, "conflict") || !strings.Contains(diag, "sync") {
+			t.Fatalf("conflicting hooks accepted: %q %q", out, diag)
+		}
+		settingsAfter, _ := os.ReadFile(profileSettingsPath(f, "work"))
+		if string(settingsAfter) != settingsOriginal {
+			t.Fatal("conflicting hooks were overwritten")
+		}
+	})
+}
+
+func TestOrcaStartAutoRefreshRefusesActiveProfile(t *testing.T) {
+	f := setup(t)
+	writeOrcaSource(t, f)
+	makeProfile(t, f, "work")
+	doOrca(t, f, 0, "enable")
+	writeOrcaSourceVariant(t, f, "updated")
+	lock, err := lockProfile(f.dir("work"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	out, diag := f.call(2, "", "orca", "start", "--profile", "work")
+	if out != "" || !strings.Contains(diag, "in use") {
+		t.Fatalf("auto refresh during active session: %q %q", out, diag)
+	}
+	got := statusJSON(t, doOrca(t, f, 0, "status", "--json"))
+	if len(got.Profiles) != 1 || got.Profiles[0].Hooks != "stale" {
+		t.Fatalf("active profile hooks should stay stale: %+v", got)
 	}
 }
 

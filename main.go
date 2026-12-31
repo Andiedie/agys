@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-const version = "0.6.0"
+const version = "0.7.0"
 const usage = `agys — run Antigravity CLI profiles side by side
 
   agys                              choose a profile in a terminal

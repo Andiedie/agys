@@ -74,7 +74,7 @@ Orca can keep its native Antigravity terminal-agent hooks while `agys` chooses t
 ```sh
 agys orca enable        # merge the installed Orca Antigravity hooks into all current profiles
 agys orca status        # inspect hook state for each profile
-agys orca sync          # refresh after an Orca or hook update
+agys orca sync          # refresh stale hooks for all profiles
 agys orca disable       # remove only Orca-managed hooks, preserving your own
 ```
 
@@ -126,7 +126,7 @@ orca agent launch \
 
 It only reaches `agys` when the launch itself carries a prompt, so one-step and cross-computer `worker-start` cannot use it. It accepts `resume=PROFILE` (that profile's newest conversation of the workspace, which fails if repeated after the move) or `resume=UUID`; prefer `:resume`.
 
-A directive and a suffix that name different profiles are an error; either one wins over `agys orca start --profile NAME`. A launch with an initial prompt and no profile from any of the three fails immediately instead of waiting in a menu. Launch is refused unless that profile's hooks are `current`; run `agys orca sync` first when they are stale.
+A directive and a suffix that name different profiles are an error; either one wins over `agys orca start --profile NAME`. A launch with an initial prompt and no profile from any of the three fails immediately instead of waiting in a menu. Stale Orca-managed hooks are refreshed automatically for the launched profile (only that profile, preserving your own hooks and settings, and refusing while it has an active session). `agys orca sync` refreshes every profile. Missing or conflicting hooks still refuse launch; run `agys orca sync` or resolve the conflict first.
 
 Orca also calls the Command for its settings version query, `--version`. `agys orca start` passes that exact query to `agy` unchanged, with the same arguments and environment and without choosing a profile. Orca uses `acp` for Antigravity model discovery (and Chat); `agys orca start` rejects all `acp` calls. Orca's Antigravity model list and model picker are therefore unavailable through this Command, while terminal launches still work and use the profile's own model setting. If Orca Chat is routed through this Command, it is rejected as well.
 
